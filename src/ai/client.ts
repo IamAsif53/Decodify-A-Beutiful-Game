@@ -6,6 +6,10 @@
  * `.env.local`. Nothing imports this module by default, so the starter stays
  * fully offline unless you wire it in.
  *
+ * OpenAI: put `OPENAI_API_KEY=...` in `.env.local` (no `VITE_` prefix). The Vite
+ * dev proxy adds it server-side, so the key never reaches the browser bundle.
+ * Never put an OpenAI key in a `VITE_*` variable or in `src/`.
+ *
  * Rules for the optional AI track (see docs/AI.md):
  *   1. read the endpoint and key from env, never hardcode them;
  *   2. always keep a non-AI fallback;
@@ -20,12 +24,21 @@ export interface AiConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /** Sent as `reasoning_effort` when set (VITE_AI_REASONING_EFFORT). */
+  reasoningEffort?: string;
+  /** True only when VITE_AI_JSON_MODE=1: JSON calls send `response_format`. */
+  jsonMode: boolean;
 }
 
 export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
+  /** Only sent when provided (some models reject non-default values). */
   temperature?: number;
+  /** Per-call timeout in ms. Defaults to 25 s. */
+  timeoutMs?: number;
+  /** Request a JSON object reply (only honoured when VITE_AI_JSON_MODE=1). */
+  json?: boolean;
 }
 
 interface ChatMessage {
@@ -47,6 +60,8 @@ export function aiConfig(): AiConfig {
     baseUrl: env('VITE_AI_BASE_URL') ?? DEFAULT_BASE_URL,
     apiKey: env('VITE_AI_API_KEY') ?? '',
     model: env('VITE_AI_MODEL') ?? DEFAULT_MODEL,
+    reasoningEffort: env('VITE_AI_REASONING_EFFORT'),
+    jsonMode: env('VITE_AI_JSON_MODE') === '1',
   };
 }
 
@@ -55,9 +70,9 @@ export function aiConfig(): AiConfig {
  * CORS, timeout, bad status, empty reply) so callers can fall back silently.
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
-  const { baseUrl, apiKey, model } = aiConfig();
+  const { baseUrl, apiKey, model, reasoningEffort, jsonMode } = aiConfig();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
 
   const messages: ChatMessage[] = [];
   if (options.system) messages.push({ role: 'system', content: options.system });
@@ -73,7 +88,9 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
       body: JSON.stringify({
         model,
         messages,
-        temperature: options.temperature ?? 0.7,
+        ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
+        ...(options.json && jsonMode ? { response_format: { type: 'json_object' } } : {}),
       }),
       signal: controller.signal,
     });
@@ -83,7 +100,8 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
     const data = (await response.json()) as ChatCompletion;
     const text = data.choices?.[0]?.message?.content;
     return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
-  } catch {
+  } catch (error) {
+    console.debug('[ai] request failed', error instanceof Error ? error.name : 'unknown');
     return null;
   } finally {
     clearTimeout(timeout);
@@ -103,7 +121,7 @@ export async function askJson<T>(
     .filter(Boolean)
     .join('\n');
 
-  const text = await ask(prompt, { ...options, system });
+  const text = await ask(prompt, { ...options, system, json: true });
   if (!text) return null;
 
   const cleaned = text
