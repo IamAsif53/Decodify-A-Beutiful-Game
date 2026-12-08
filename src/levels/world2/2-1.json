@@ -61,6 +61,37 @@
       "y": 10
     },
     {
+      "type": "glyph",
+      "x": 8,
+      "y": 10,
+      "letter": "P"
+    },
+    {
+      "type": "glyph",
+      "x": 14,
+      "y": 7,
+      "letter": "I"
+    },
+    {
+      "type": "glyph",
+      "x": 31,
+      "y": 7,
+      "letter": "N"
+    },
+    {
+      "type": "glyph",
+      "x": 49,
+      "y": 10,
+      "letter": "G"
+    },
+    {
+      "type": "gate.cipher",
+      "x": 53,
+      "y": 10,
+      "word": "PING",
+      "h": 5
+    },
+    {
       "type": "goal",
       "x": 57,
       "y": 10

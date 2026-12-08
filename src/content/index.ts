@@ -1,9 +1,14 @@
 import { registerEntity } from '@/core/Registry';
+import { GAME } from '@/config/game';
+import { BandBlock } from '@/entities/BandBlock';
+import { CipherGate } from '@/entities/CipherGate';
 import { Coin } from '@/entities/Coin';
+import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { normalizeLetter, normalizeWord } from '@/systems/cipher';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -43,6 +48,40 @@ registerEntity('npc.keeper', (scene, spec) => {
     // `assets/npc-smith.png`. See docs/CHARACTERS.md.
     texture: typeof spec.texture === 'string' ? spec.texture : undefined,
   });
+});
+
+/* ---- Signal Lost: cipher gates and channel blocks ---- */
+
+const clampInt = (value: unknown, fallback: number, min: number, max: number): number => {
+  const n = Math.round(Number(value ?? fallback));
+  return Math.min(max, Math.max(min, Number.isFinite(n) ? n : fallback));
+};
+
+registerEntity('glyph', (scene, spec) => {
+  const letter = normalizeLetter(spec.letter);
+  if (!letter) {
+    console.warn(`[glyph] invalid letter ${JSON.stringify(spec.letter)}; not spawned.`);
+    return null;
+  }
+  return new Glyph(scene, spec.x, spec.y, letter);
+});
+
+registerEntity('gate.cipher', (scene, spec) => {
+  const word = normalizeWord(spec.word);
+  if (!word) {
+    console.warn(`[gate.cipher] invalid word ${JSON.stringify(spec.word)}; not spawned.`);
+    return null;
+  }
+  return new CipherGate(scene, spec.x, spec.y, word, clampInt(spec.h, 3, 1, 8));
+});
+
+registerEntity('block.band', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const w = clampInt(spec.w, 1, 1, 20);
+  const h = clampInt(spec.h, 1, 1, 20);
+  const band = spec.band === 'B' ? 'B' : 'A';
+  // The loader passes the pixel centre of the (x, y) tile; we want its top-left.
+  return new BandBlock(scene, spec.x - size / 2, spec.y - size / 2, w * size, h * size, band);
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */

@@ -6,19 +6,23 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { BAND_COLOR, type BandBlock } from '@/entities/BandBlock';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import type { Glyph } from '@/entities/Glyph';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { channel } from '@/systems/channel';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { session } from '@/systems/session';
 import { TuningPanel } from '@/ui/TuningPanel';
-import type { LevelDef, RunResult } from '@/types';
+import type { DeathCause, LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -27,6 +31,9 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  glyphs: Phaser.Physics.Arcade.Group;
+  gates: Phaser.Physics.Arcade.StaticGroup;
+  bands: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -68,6 +75,8 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    channel.reset();
+    session.enterLevel(def.id);
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -83,6 +92,9 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      glyphs: this.physics.add.group({ allowGravity: false }),
+      gates: this.physics.add.staticGroup(),
+      bands: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
@@ -93,6 +105,8 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupCollisions();
+    this.applyBand(true);
+    bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed });
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -127,7 +141,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -150,8 +164,22 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
+    // Cipher gates are solid until opened (an opened gate disables its body).
+    this.physics.add.collider(this.player, this.groups.gates);
+    this.physics.add.collider(this.groups.enemies, this.groups.gates);
+
+    // Band blocks always have a body; only the active band actually blocks.
+    const bandIsSolid = (_mover: unknown, block: unknown) =>
+      (block as BandBlock).band === channel.band;
+    this.physics.add.collider(this.player, this.groups.bands, undefined, bandIsSolid);
+    this.physics.add.collider(this.groups.enemies, this.groups.bands, undefined, bandIsSolid);
+
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.glyphs, (_p, object) => {
+      this.handleGlyph(object as Glyph);
     });
 
     this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
@@ -159,7 +187,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+      this.killPlayer('spike');
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -183,6 +211,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
+    this.input.keyboard?.on('keydown-C', () => this.flipChannel());
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
@@ -197,6 +226,12 @@ export class GameScene extends Phaser.Scene {
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
+  private handleGlyph(glyph: Glyph): void {
+    if (!glyph.collect()) return;
+    session.addGlyph(glyph.letter);
+    this.burst(glyph.x, glyph.y, 0x19e3d0, 6);
+  }
+
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive) return;
 
@@ -209,12 +244,16 @@ export class GameScene extends Phaser.Scene {
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
+      bus.emit('enemy:stomped', { x: enemy.x, y: enemy.y, points: enemy.points });
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 5);
-    if (!gameState.loseLife()) this.gameOver();
+    const alive = gameState.loseLife();
+    const deaths = session.recordDeath();
+    bus.emit('player:died', { levelId: this.levelDef.id, cause: 'enemy', deaths });
+    if (!alive) this.gameOver();
   }
 
   private handleSpring(spring: Spring): void {
@@ -228,12 +267,14 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  private killPlayer(cause: DeathCause): void {
     if (this.dying || this.finished) return;
     this.dying = true;
 
     this.player.kill();
     const alive = gameState.loseLife();
+    const deaths = session.recordDeath();
+    bus.emit('player:died', { levelId: this.levelDef.id, cause, deaths });
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
@@ -297,6 +338,61 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
 
+  /* ---------------------------------------------------------- channel flip */
+
+  private flipChannel(): void {
+    if (this.finished || this.dying || this.player.dead) return;
+
+    const body = this.player.body;
+    const playerRect = {
+      x: body.left + 1,
+      y: body.top + 1,
+      w: Math.max(0, body.width - 2),
+      h: Math.max(0, body.height - 2),
+    };
+    const blocks = this.groups.bands
+      .getChildren()
+      .map((child) => child as BandBlock)
+      .map((block) => ({ band: block.band, rect: block.rect }));
+
+    const result = channel.tryFlip(playerRect, blocks);
+    if (result.ok) {
+      this.applyBand(false);
+      bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed });
+      const color = BAND_COLOR[result.band];
+      this.cameras.main.flash(80, (color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, false);
+      this.burst(this.player.x, this.player.y, color, 6);
+      return;
+    }
+
+    bus.emit('channel:denied', { reason: result.reason });
+    this.cameras.main.shake(60, 0.002);
+    this.floatText(this.player.x, this.player.y - 36, result.reason === 'jammed' ? 'JAMMED' : 'BLOCKED', '#ff6b6b');
+  }
+
+  /** Show the active band on every block. */
+  private applyBand(instant: boolean): void {
+    for (const child of this.groups.bands.getChildren()) {
+      const block = child as BandBlock;
+      block.setBandActive(block.band === channel.band, instant);
+    }
+  }
+
+  /** Short text that rises and fades. */
+  floatText(x: number, y: number, text: string, color: string): void {
+    const label = this.add
+      .text(x, y, text, { fontFamily: GAME.PIXEL, fontSize: '10px', color })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: label,
+      y: y - 22,
+      alpha: 0,
+      duration: 700,
+      onComplete: () => label.destroy(),
+    });
+  }
+
   /* -------------------------------------------------------- platform ride */
 
   /**
@@ -338,7 +434,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

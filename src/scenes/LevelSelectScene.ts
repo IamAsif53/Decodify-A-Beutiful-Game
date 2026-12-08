@@ -5,6 +5,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { session } from '@/systems/session';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -273,6 +274,7 @@ export class LevelSelectScene extends Phaser.Scene {
       return;
     }
 
+    session.reset();
     gameState.startRun(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }

@@ -1,3 +1,4 @@
+import { canSpell, missingLetters, normalizeLetter, normalizeWord } from '../systems/cipher';
 import { EMPTY_CHARS, TILE_KINDS, kindForChar } from '../data/legend';
 import type { LevelDef, SpawnSpec, TileKind } from '../types';
 
@@ -117,6 +118,11 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`objects` must be an array when provided');
   } else {
     const goals: SpawnSpec[] = [];
+    const glyphLetters: string[] = [];
+    const gates: { index: number; word: string }[] = [];
+    const aBlocks: { index: number; x: number; y: number; w: number; h: number }[] = [];
+    const isIntIn = (v: unknown, min: number, max: number): v is number =>
+      typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
     objects.forEach((object, index) => {
       if (!isRecord(object)) {
         fail(`objects[${index}] must be an object`);
@@ -134,7 +140,58 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         warn(`objects[${index}] (${object.type}) is outside the map`);
       }
       if (object.type === 'goal') goals.push(object as SpawnSpec);
+
+      const where = `objects[${index}] (${object.type})`;
+
+      if (object.type === 'glyph') {
+        const letter = normalizeLetter(object.letter);
+        if (!letter) fail(`${where} needs a \`letter\` of a single A-Z character`);
+        else glyphLetters.push(letter);
+      } else if (object.type === 'gate.cipher') {
+        const word = normalizeWord(object.word);
+        if (!word) fail(`${where} needs a \`word\` of 1-12 letters A-Z`);
+        else gates.push({ index, word });
+        if (object.h !== undefined && !isIntIn(object.h, 1, 8)) {
+          fail(`${where} \`h\` must be an integer from 1 to 8`);
+        }
+      } else if (object.type === 'block.band') {
+        if (object.band !== 'A' && object.band !== 'B') {
+          fail(`${where} \`band\` must be "A" or "B"`);
+        }
+        for (const key of ['w', 'h'] as const) {
+          if (object[key] !== undefined && !isIntIn(object[key], 1, 20)) {
+            fail(`${where} \`${key}\` must be an integer from 1 to 20`);
+          }
+        }
+        if (object.band === 'A') {
+          aBlocks.push({
+            index,
+            x: object.x,
+            y: object.y,
+            w: isIntIn(object.w, 1, 20) ? object.w : 1,
+            h: isIntIn(object.h, 1, 20) ? object.h : 1,
+          });
+        }
+      }
     });
+
+    for (const gate of gates) {
+      if (!canSpell(glyphLetters, gate.word)) {
+        const missing = [...new Set(missingLetters(glyphLetters, gate.word))].join(', ');
+        fail(`objects[${gate.index}] gate word "${gate.word}" cannot be spelled: missing ${missing}`);
+      }
+    }
+
+    // Band A is solid when a level starts, so the player must not spawn inside it.
+    if (isFiniteNumber(start.x) && isFiniteNumber(start.y)) {
+      const sx = Math.floor(start.x);
+      const sy = Math.floor(start.y);
+      for (const b of aBlocks) {
+        if (sx >= b.x && sx < b.x + b.w && sy >= b.y && sy < b.y + b.h) {
+          fail(`objects[${b.index}] (block.band) A block covers \`playerStart\`; band A starts solid`);
+        }
+      }
+    }
 
     if (goals.length === 0) {
       fail('level has no `goal` object — it can never be completed');
