@@ -1,6 +1,7 @@
 /**
  * Which audio file plays when. Pure data (no Phaser) so it can be unit tested.
- * Files live in `public/audio/<key>.ogg`; sources are listed in CREDITS.md.
+ * Files live in `public/audio/<key>.ogg`, with a `<key>.mp3` fallback copy next
+ * to each one for Safari (which cannot play Ogg); sources are listed in CREDITS.md.
  */
 
 export const SFX_KEYS = [
