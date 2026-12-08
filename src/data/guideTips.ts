@@ -4,8 +4,10 @@
  */
 
 export interface GuideTip {
-  /** Short booth headline under the DJ nameplate. */
+  /** Short booth headline under the DJ nameplate (keep short — booth is narrow). */
   headline: string;
+  /** Optional status on its own line (e.g. LOCKED) so it never wraps into the tip body. */
+  status?: string;
   /** 1–3 coaching lines shown in the tip panel. */
   lines: string[];
 }
@@ -78,12 +80,13 @@ const LOCKED_LINES = [
 
 /** Tip for a selected level card. Locked cards get scramble coaching. */
 export function tipForLevel(levelId: string, locked: boolean): GuideTip {
+  const base = TIPS[levelId] ?? DEFAULT_TIP;
   if (locked) {
-    const base = TIPS[levelId] ?? DEFAULT_TIP;
     return {
-      headline: `${base.headline} · LOCKED`,
+      headline: base.headline,
+      status: 'LOCKED',
       lines: LOCKED_LINES,
     };
   }
-  return TIPS[levelId] ?? DEFAULT_TIP;
+  return base;
 }

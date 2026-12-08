@@ -41,6 +41,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private selected = 0;
   private starting = false;
   private tipHeadline!: Phaser.GameObjects.Text;
+  private tipStatus!: Phaser.GameObjects.Text;
   private tipBody!: Phaser.GameObjects.Text;
   private tipPanel!: Phaser.GameObjects.Container;
 
@@ -233,7 +234,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.tipHeadline = this.add
-      .text(0, 36, '', {
+      .text(0, 28, '', {
         fontFamily: GAME.PIXEL,
         fontSize: '10px',
         color: '#ffc857',
@@ -242,19 +243,38 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0);
 
+    this.tipStatus = this.add
+      .text(0, 48, '', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '11px',
+        color: '#ff8fa3',
+        align: 'center',
+      })
+      .setOrigin(0.5, 0);
+
     this.tipBody = this.add
-      .text(0, 58, '', {
+      .text(0, 70, '', {
         fontFamily: GAME.TERM,
         fontSize: '13px',
-        color: '#dbe7ff',
+        color: '#eaf3ff',
         align: 'center',
-        lineSpacing: 6,
+        lineSpacing: 8,
         wordWrap: { width: boothW - 28 },
       })
       .setOrigin(0.5, 0);
 
     this.tipPanel = this.add
-      .container(bx, by, [panel, liveDot, header, dj, nameplate, station, this.tipHeadline, this.tipBody])
+      .container(bx, by, [
+        panel,
+        liveDot,
+        header,
+        dj,
+        nameplate,
+        station,
+        this.tipHeadline,
+        this.tipStatus,
+        this.tipBody,
+      ])
       .setDepth(DEPTH.overlay);
 
     this.tipPanel.setAlpha(0);
@@ -402,15 +422,21 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private refreshTip(): void {
     const card = this.cards[this.selected];
-    if (!card || !this.tipHeadline || !this.tipBody) return;
+    if (!card || !this.tipHeadline || !this.tipBody || !this.tipStatus) return;
     const tip = tipForLevel(card.level.id, card.locked);
-    this.tweens.killTweensOf([this.tipHeadline, this.tipBody]);
+    this.tweens.killTweensOf([this.tipHeadline, this.tipStatus, this.tipBody]);
     this.tipHeadline.setAlpha(0);
+    this.tipStatus.setAlpha(0);
     this.tipBody.setAlpha(0);
     this.tipHeadline.setText(tip.headline.toUpperCase());
+    this.tipStatus.setText(tip.status ?? '');
+    this.tipStatus.setVisible(Boolean(tip.status));
+    // Keep the coaching block clear of a 1- or 2-line headline.
+    const bodyY = tip.status ? 70 : 52;
+    this.tipBody.setY(bodyY);
     this.tipBody.setText(tip.lines.join('\n'));
     this.tweens.add({
-      targets: [this.tipHeadline, this.tipBody],
+      targets: [this.tipHeadline, this.tipStatus, this.tipBody],
       alpha: 1,
       duration: 180,
       ease: 'Sine.easeOut',
