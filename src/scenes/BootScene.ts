@@ -4,6 +4,7 @@ import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
+import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
@@ -68,7 +69,7 @@ export class PreloadScene extends Phaser.Scene {
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
-    this.scene.start(SCENES.TITLE);
+    void loadPixelFonts().then(() => this.scene.start(SCENES.TITLE));
   }
 }
 

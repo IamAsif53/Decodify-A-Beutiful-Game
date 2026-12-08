@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ask, askJson } from '../../src/ai/client';
 
 function okResponse(content: string): Response {
@@ -18,6 +18,20 @@ function sentBody(fn: ReturnType<typeof mockFetch>): Record<string, unknown> {
 
 const isObj = (v: unknown): v is { a: number } =>
   typeof v === 'object' && v !== null && typeof (v as { a?: unknown }).a === 'number';
+
+// A developer's .env.local is loaded into import.meta.env by Vitest. Pin every
+// AI variable to "unset" so these tests behave the same on every machine.
+beforeEach(() => {
+  for (const key of [
+    'VITE_AI_BASE_URL',
+    'VITE_AI_API_KEY',
+    'VITE_AI_MODEL',
+    'VITE_AI_REASONING_EFFORT',
+    'VITE_AI_JSON_MODE',
+  ]) {
+    vi.stubEnv(key, '');
+  }
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

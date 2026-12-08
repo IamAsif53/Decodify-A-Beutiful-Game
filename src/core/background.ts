@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { seededRandom } from '@/utils/math';
 import type { Theme } from '@/types';
 
 /**
@@ -8,6 +9,20 @@ import type { Theme } from '@/types';
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+
+  switch (theme.style) {
+    case 'lcd':
+      createLcdBackdrop(scene, theme, widthPx);
+      return;
+    case 'neon':
+      createNeonBackdrop(scene, theme, widthPx);
+      return;
+    case 'glitch':
+      createGlitchBackdrop(scene, theme, widthPx);
+      return;
+    default:
+      break;
+  }
 
   // Sun / moon, pinned to the camera.
   const sun = scene.add
@@ -45,4 +60,255 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
   }
+}
+
+/** Blend two 0xRRGGBB colours. t=0 gives a, t=1 gives b. */
+function mix(a: number, b: number, t: number): number {
+  const r = Math.round(((a >> 16) & 0xff) * (1 - t) + ((b >> 16) & 0xff) * t);
+  const g = Math.round(((a >> 8) & 0xff) * (1 - t) + ((b >> 8) & 0xff) * t);
+  const bl = Math.round((a & 0xff) * (1 - t) + (b & 0xff) * t);
+  return (r << 16) | (g << 8) | bl;
+}
+
+/** CH 01: stepped pixel mountains, dot-matrix overlay and a signal-bars icon. */
+function createLcdBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const rand = seededRandom(11);
+  const STEP = 8;
+
+  // Stepped silhouette: each 8px column gets a height from a slow random walk.
+  const drawRange = (
+    g: Phaser.GameObjects.Graphics,
+    color: number,
+    width: number,
+    minH: number,
+    maxH: number,
+    maxStepCols: number,
+  ): void => {
+    g.fillStyle(color, 1);
+    let h = minH + Math.floor((maxH - minH) / 2 / STEP) * STEP;
+    let hold = 0;
+    for (let x = -STEP * 4; x < width; x += STEP) {
+      if (hold <= 0) {
+        const delta = (Math.floor(rand() * 5) - 2) * STEP;
+        h = Math.min(maxH, Math.max(minH, h + delta));
+        hold = 1 + Math.floor(rand() * maxStepCols);
+      }
+      hold -= 1;
+      g.fillRect(x, GAME.HEIGHT - h, STEP, h);
+    }
+  };
+
+  const far = scene.add.graphics().setScrollFactor(0.2).setDepth(DEPTH.hills);
+  drawRange(far, theme.hillFar, widthPx * 0.2 + GAME.WIDTH + 64, 96, 248, 4);
+
+  const near = scene.add
+    .graphics()
+    .setScrollFactor(0.4)
+    .setDepth(DEPTH.hills + 1);
+  drawRange(near, theme.hillNear, widthPx * 0.4 + GAME.WIDTH + 64, 40, 128, 3);
+
+  // Screen-fixed dot-matrix grid.
+  const dots = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.clouds);
+  dots.fillStyle(theme.accent, 0.06);
+  for (let y = 0; y < GAME.HEIGHT; y += 4) {
+    for (let x = 0; x < GAME.WIDTH; x += 4) {
+      dots.fillRect(x, y, 1, 1);
+    }
+  }
+
+  // Signal bars, top right.
+  const bars = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.clouds);
+  bars.fillStyle(theme.accent, 1);
+  const bx = GAME.WIDTH - 60;
+  for (let i = 0; i < 4; i++) {
+    const h = 4 + i * 4;
+    bars.fillRect(bx + i * 7, 24 + 16 - h, 4, h);
+  }
+}
+
+/** CH 02: synthwave dusk, striped sun, city skyline and palm trees. */
+function createNeonBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const rand = seededRandom(23);
+  const PINK = 0xff3d8b;
+  const GOLD = 0xffc857;
+  const TEAL = 0x19e3d0;
+
+  // Sky bands, pinned to the camera.
+  const sky = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.background);
+  const bands = 8;
+  const bandH = Math.ceil(GAME.HEIGHT / bands);
+  for (let i = 0; i < bands; i++) {
+    const t = i / (bands - 1);
+    const color =
+      t < 0.6
+        ? mix(theme.sky, PINK, (t / 0.6) * 0.8)
+        : mix(mix(theme.sky, PINK, 0.8), GOLD, (t - 0.6) / 0.4);
+    sky.fillStyle(color, 1);
+    sky.fillRect(0, i * bandH, GAME.WIDTH, bandH + 1);
+  }
+
+  // Sun with stripe gaps cut into its lower half.
+  const sunX = GAME.WIDTH * 0.7;
+  const sunY = GAME.HEIGHT * 0.55;
+  const radius = 110;
+  const sun = scene.add
+    .graphics()
+    .setScrollFactor(0.05)
+    .setDepth(DEPTH.hills - 1);
+  sun.fillStyle(GOLD, 1);
+  sun.fillCircle(sunX, sunY, radius);
+  for (let i = 0; i < 6; i++) {
+    const gapTop = sunY + 12 + i * 17;
+    const gapH = 2 + i;
+    // Draw the gap with the sky band colour at that height.
+    const band = Math.min(bands - 1, Math.floor(gapTop / bandH));
+    const t = band / (bands - 1);
+    const color =
+      t < 0.6
+        ? mix(theme.sky, PINK, (t / 0.6) * 0.8)
+        : mix(mix(theme.sky, PINK, 0.8), GOLD, (t - 0.6) / 0.4);
+    sun.fillStyle(color, 1);
+    sun.fillRect(sunX - radius - 2, gapTop, radius * 2 + 4, gapH);
+  }
+
+  // Faint horizon line.
+  const horizon = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hills);
+  horizon.fillStyle(theme.cloud, 0.5);
+  horizon.fillRect(0, GAME.HEIGHT - 150, GAME.WIDTH, 1);
+
+  // City skyline.
+  const farWidth = widthPx * 0.25 + GAME.WIDTH;
+  const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
+  let x = -20;
+  while (x < farWidth + 40) {
+    const w = 28 + Math.floor(rand() * 5) * 8;
+    const h = 70 + Math.floor(rand() * 9) * 14;
+    far.fillStyle(theme.hillFar, 1);
+    far.fillRect(x, GAME.HEIGHT - h, w, h);
+    for (let wy = GAME.HEIGHT - h + 8; wy < GAME.HEIGHT - 8; wy += 12) {
+      for (let wx = x + 5; wx < x + w - 5; wx += 8) {
+        if (rand() < 0.16) {
+          far.fillStyle(rand() < 0.6 ? GOLD : TEAL, 0.7);
+          far.fillRect(wx, wy, 3, 4);
+        }
+      }
+    }
+    x += w + 2 + Math.floor(rand() * 3) * 4;
+  }
+
+  // Palm trees.
+  const nearWidth = widthPx * 0.45 + GAME.WIDTH;
+  const near = scene.add
+    .graphics()
+    .setScrollFactor(0.45)
+    .setDepth(DEPTH.hills + 1);
+  near.fillStyle(theme.hillNear, 1);
+  near.lineStyle(5, theme.hillNear, 1);
+  for (let px = 60; px < nearWidth + 200; px += 300) {
+    const height = 150 + Math.floor(rand() * 5) * 14;
+    const lean = (rand() - 0.5) * 30;
+    const baseY = GAME.HEIGHT + 4;
+    const topX = px + lean;
+    const topY = baseY - height;
+    // Slightly curved trunk as stacked quads.
+    const segs = 6;
+    for (let i = 0; i < segs; i++) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const curve = (t: number): number => px + lean * t + Math.sin(t * Math.PI) * 10;
+      const w0 = 8 - t0 * 4;
+      const w1 = 8 - t1 * 4;
+      const y0 = baseY - height * t0;
+      const y1 = baseY - height * t1;
+      near.fillPoints(
+        [
+          new Phaser.Math.Vector2(curve(t0) - w0 / 2, y0),
+          new Phaser.Math.Vector2(curve(t0) + w0 / 2, y0),
+          new Phaser.Math.Vector2(curve(t1) + w1 / 2, y1),
+          new Phaser.Math.Vector2(curve(t1) - w1 / 2, y1),
+        ],
+        true,
+      );
+    }
+    // Fronds: drooping thick lines radiating from the crown.
+    const fronds = 5 + Math.floor(rand() * 3);
+    for (let f = 0; f < fronds; f++) {
+      const angle = Math.PI * (1.05 + (f / (fronds - 1)) * 0.9 - 0.025);
+      const len = 46 + rand() * 18;
+      const mx = topX + Math.cos(angle) * len * 0.6;
+      const my = topY + Math.sin(angle) * len * 0.6 - 8;
+      const ex = topX + Math.cos(angle) * len;
+      const ey = topY + Math.sin(angle) * len * 0.5 + 18;
+      near.beginPath();
+      near.moveTo(topX, topY);
+      near.lineTo(mx, my);
+      near.lineTo(ex, ey);
+      near.strokePath();
+    }
+  }
+}
+
+/** CH 03: scattered data blocks, jagged mountains with RGB-split outlines, glitch bars. */
+function createGlitchBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const rand = seededRandom(37);
+  const CYAN = 0x00f0ff;
+  const PINK = 0xff2e93;
+  const LIME = 0xc6ff00;
+
+  const farWidth = widthPx * 0.2 + GAME.WIDTH;
+  const far = scene.add.graphics().setScrollFactor(0.2).setDepth(DEPTH.hills);
+  const blockCount = Math.min(220, Math.ceil(farWidth / 14));
+  const palette = [PINK, CYAN, LIME];
+  for (let i = 0; i < blockCount; i++) {
+    const w = 8 + Math.floor(rand() * 14) * 6;
+    const h = 4 + Math.floor(rand() * 8) * 6;
+    far.fillStyle(palette[Math.floor(rand() * palette.length)]!, 0.08 + rand() * 0.1);
+    far.fillRect(Math.floor(rand() * farWidth), Math.floor(rand() * GAME.HEIGHT), w, h);
+  }
+
+  // Jagged mountain ridge, drawn three times: pink/cyan offsets then the fill.
+  const nearWidth = widthPx * 0.4 + GAME.WIDTH;
+  const near = scene.add
+    .graphics()
+    .setScrollFactor(0.4)
+    .setDepth(DEPTH.hills + 1);
+  const ridge: { x: number; y: number }[] = [];
+  for (let x = -40; x < nearWidth + 80; x += 28 + Math.floor(rand() * 3) * 10) {
+    ridge.push({ x, y: GAME.HEIGHT - 70 - Math.floor(rand() * 9) * 16 });
+  }
+  const trace = (dx: number): void => {
+    near.beginPath();
+    near.moveTo(ridge[0]!.x + dx, GAME.HEIGHT + 10);
+    for (const p of ridge) near.lineTo(p.x + dx, p.y);
+    near.lineTo(ridge[ridge.length - 1]!.x + dx, GAME.HEIGHT + 10);
+  };
+  near.lineStyle(2, CYAN, 0.6);
+  trace(2);
+  near.strokePath();
+  near.lineStyle(2, PINK, 0.6);
+  trace(-2);
+  near.strokePath();
+  near.fillStyle(theme.hillNear, 1);
+  trace(0);
+  near.fillPath();
+
+  // Screen-fixed glitch bars that jump around.
+  const colors = [CYAN, PINK, 0xffffff];
+  const bars = colors.map((color) => {
+    const bar = scene.add
+      .rectangle(0, 0, GAME.WIDTH, 4, color, 0.12)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.clouds);
+    return bar;
+  });
+  const shuffle = (): void => {
+    for (const bar of bars) {
+      bar.y = Math.floor(Math.random() * GAME.HEIGHT);
+      bar.setSize(GAME.WIDTH, 2 + Math.floor(Math.random() * 5));
+      bar.setVisible(Math.random() > 0.15);
+    }
+  };
+  shuffle();
+  scene.time.addEvent({ delay: 180, loop: true, callback: shuffle });
 }

@@ -68,3 +68,16 @@ export function resolveTheme(name?: string): Theme {
   if (name && name in THEMES) return THEMES[name as ThemeName];
   return THEMES.meadow;
 }
+
+/** Channel-guide metadata: the TV-channel framing used by Level Select. */
+export const CHANNELS: Record<
+  ThemeName,
+  { number: string; name: string; accent: number; accentCss: string }
+> = {
+  meadow: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
+  cave: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
+  dusk: { number: 'CH 00', name: 'TEST PATTERN', accent: 0xffd166, accentCss: '#ffd166' },
+  lcd: { number: 'CH 01', name: 'GREEN GLASS', accent: 0x9bbc0f, accentCss: '#9bbc0f' },
+  neon: { number: 'CH 02', name: 'NEON DUSK STRIP', accent: 0xff3d8b, accentCss: '#ff3d8b' },
+  glitch: { number: 'CH 03', name: 'CHROMATIC LAG', accent: 0x00f0ff, accentCss: '#00f0ff' },
+};

@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
-import { resolveTheme } from '@/config/theme';
+import { CHANNELS, resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { WORLDS, type World } from '@/levels/worlds';
+import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import type { LevelDef } from '@/types';
@@ -11,12 +11,19 @@ interface Card {
   level: LevelDef;
   container: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Rectangle;
+  accent: number;
+  row: number;
+  col: number;
   locked: boolean;
 }
 
+const ROWS_TOP = 120;
+const ROWS_HEIGHT = 360;
+const CARD_GAP = 20;
+
 /**
- * Level select. Shows every level in the world, greys out locked ones, and
- * starts the chosen level. Progression is read from the save file.
+ * Level select, styled as a TV channel guide. Every world is a row of cards,
+ * locked levels are dimmed, and progression is read from the save file.
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
@@ -27,50 +34,69 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
+    // The scene restarts on "U", so reset per-run state here, not in field initialisers.
+    this.cards = [];
+    this.selected = 0;
+
+    createBackground(this, resolveTheme('neon'), GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
-        fontFamily: GAME.FONT,
-        fontSize: '42px',
-        fontStyle: 'bold',
+      .rectangle(
+        GAME.WIDTH / 2,
+        ROWS_TOP + ROWS_HEIGHT / 2 - 4,
+        920,
+        ROWS_HEIGHT + 24,
+        0x0b0716,
+        0.55,
+      )
+      .setScrollFactor(0);
+
+    this.add
+      .text(GAME.WIDTH / 2, 48, 'CHANNEL GUIDE', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '28px',
         color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 8,
+        stroke: '#ff3d8b',
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#e6f0ff',
+      .text(GAME.WIDTH / 2, 84, 'Clear a channel to tune the next one', {
+        fontFamily: GAME.TERM,
+        fontSize: '22px',
+        color: '#19e3d0',
       })
       .setOrigin(0.5);
 
-    let worldIndex = 0;
-    for (const world of WORLDS) {
+    const rowHeight = Math.min(190, ROWS_HEIGHT / Math.max(1, WORLDS.length));
+    WORLDS.forEach((world, worldIndex) => {
+      const rowTop = ROWS_TOP + worldIndex * rowHeight;
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
-          fontFamily: GAME.MONO,
-          fontSize: '14px',
-          color: '#ffe9a8',
+        .text(GAME.WIDTH / 2, rowTop + 8, world.name.toUpperCase(), {
+          fontFamily: GAME.PIXEL,
+          fontSize: '12px',
+          color: '#ffc857',
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5, 0);
 
-      world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
+      const count = world.levels.length;
+      const width = Math.min(200, (900 - CARD_GAP * (count - 1)) / count);
+      const height = Math.min(130, rowHeight - 38);
+      const total = count * width + (count - 1) * CARD_GAP;
+      const cardY = rowTop + 32 + height / 2;
+      world.levels.forEach((level, col) => {
+        const x = GAME.WIDTH / 2 - total / 2 + width / 2 + col * (width + CARD_GAP);
+        this.createCard(level, worldIndex, col, x, cardY, width, height);
       });
-      worldIndex += 1;
-    }
+    });
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
+        GAME.HEIGHT - 26,
+        '← → ↑ ↓ select   ENTER play   1-9 quick play   U unlock all   ESC back',
+        { fontFamily: GAME.TERM, fontSize: '18px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
@@ -78,6 +104,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-UP', () => this.moveRow(-1));
+    this.input.keyboard?.on('keydown-DOWN', () => this.moveRow(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
@@ -96,55 +124,86 @@ export class LevelSelectScene extends Phaser.Scene {
     });
   }
 
-  private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
+  private createCard(
+    level: LevelDef,
+    row: number,
+    col: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
-    const height = 168;
-    const gap = 34;
-    const total = world.levels.length * width + (world.levels.length - 1) * gap;
-    const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
+    const channel = CHANNELS[level.theme ?? 'meadow'];
+    const dim = unlocked ? 1 : 0.5;
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x16202e, 0.92).setOrigin(0.5);
+    const frame = this.add.rectangle(0, 0, width, height, 0x16102b, 0.94).setOrigin(0.5);
     frame.setStrokeStyle(2, 0xffffff, 0.2);
 
-    const number = this.add
-      .text(0, -height / 2 + 8, level.id, {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
-        color: '#9fb4cc',
+    const strip = this.add
+      .rectangle(0, -height / 2 + 2, width, 4, channel.accent, unlocked ? 1 : 0.35)
+      .setOrigin(0.5);
+
+    const label = this.add
+      .text(-width / 2 + 8, -height / 2 + 9, `${channel.number} · ${level.id}`, {
+        fontFamily: GAME.TERM,
+        fontSize: '18px',
+        color: channel.accentCss,
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0, 0)
+      .setAlpha(dim);
 
     const name = this.add
-      .text(0, -22, level.name, {
-        fontFamily: GAME.FONT,
-        fontSize: '22px',
+      .text(0, -height * 0.16, level.name, {
+        fontFamily: GAME.PIXEL,
+        fontSize: '12px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        lineSpacing: 4,
+        wordWrap: { width: width - 24 },
+      })
+      .setOrigin(0.5);
+
+    const channelName = this.add
+      .text(0, height * 0.1, channel.name, {
+        fontFamily: GAME.TERM,
+        fontSize: '16px',
+        color: '#9fb4cc',
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#b9c9dd',
-        align: 'center',
-      })
+      .text(
+        0,
+        height * 0.26,
+        best ? `best ${best.coins} coins · ${best.score} pts` : 'not played yet',
+        {
+          fontFamily: GAME.TERM,
+          fontSize: '16px',
+          color: '#b9c9dd',
+          align: 'center',
+        },
+      )
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
+      .text(0, height / 2 - 16, unlocked ? 'PLAY' : 'LOCKED', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '10px',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const container = this.add.container(x, y, [
+      frame,
+      strip,
+      label,
+      name,
+      channelName,
+      stats,
+      badge,
+    ]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
@@ -155,7 +214,15 @@ export class LevelSelectScene extends Phaser.Scene {
       this.startSelected();
     });
 
-    this.cards.push({ level, container, frame, locked: !unlocked });
+    this.cards.push({
+      level,
+      container,
+      frame,
+      accent: channel.accent,
+      row,
+      col,
+      locked: !unlocked,
+    });
   }
 
   private select(index: number): void {
@@ -163,13 +230,38 @@ export class LevelSelectScene extends Phaser.Scene {
     this.selected = (index + this.cards.length) % this.cards.length;
     this.cards.forEach((card, i) => {
       const active = i === this.selected;
-      card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.2);
-      card.frame.setFillStyle(active ? 0x1f2d40 : 0x16202e, 0.94);
+      card.frame.setStrokeStyle(active ? 3 : 2, active ? card.accent : 0xffffff, active ? 1 : 0.2);
+      card.frame.setFillStyle(active ? 0x241a45 : 0x16102b, 0.94);
+      this.tweens.killTweensOf(card.container);
+      this.tweens.add({
+        targets: card.container,
+        scale: active ? 1.04 : 1,
+        duration: 120,
+        ease: 'Sine.easeOut',
+      });
     });
   }
 
   private move(delta: number): void {
     this.select(this.selected + delta);
+  }
+
+  /** Jump to the card in the previous/next row with the nearest column. */
+  private moveRow(delta: number): void {
+    const current = this.cards[this.selected];
+    if (!current) return;
+    const targetRow = current.row + delta;
+    let best = -1;
+    this.cards.forEach((card, i) => {
+      if (card.row !== targetRow) return;
+      if (
+        best < 0 ||
+        Math.abs(card.col - current.col) < Math.abs(this.cards[best]!.col - current.col)
+      ) {
+        best = i;
+      }
+    });
+    if (best >= 0) this.select(best);
   }
 
   private startSelected(): void {

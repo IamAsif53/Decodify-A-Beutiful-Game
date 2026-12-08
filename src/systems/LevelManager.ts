@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { resolveTheme } from '@/config/theme';
 import { createEntity } from '@/core/Registry';
-import { TEX } from '@/core/textures';
+import { ensureThemeTiles, TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
@@ -78,6 +79,10 @@ export class LevelManager {
   }
 
   private buildTiles(): void {
+    const theme = resolveTheme(this.def.theme);
+    const themed = theme.tile
+      ? ensureThemeTiles(this.scene, this.def.theme ?? 'meadow', theme.tile)
+      : null;
     for (let y = 0; y < this.heightTiles; y++) {
       for (let x = 0; x < this.widthTiles; x++) {
         const kind = this.kindAt(x, y);
@@ -90,9 +95,14 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            const key = themed
+              ? exposedTop
+                ? themed.top
+                : themed.fill
+              : exposedTop
+                ? TEX.tileGrass
+                : TEX.tileDirt;
+            this.scene.add.image(px, py, key).setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':

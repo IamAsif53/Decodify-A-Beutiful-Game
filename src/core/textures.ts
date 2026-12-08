@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
+import type { TilePalette } from '@/types';
 
 /**
  * All art in the starter is **generated at runtime** with the canvas API.
@@ -461,4 +462,57 @@ function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: n
   for (let i = 0; i < count; i++) {
     texture.add(i, 0, i * size, 0, size, size);
   }
+}
+
+function hex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+function drawThemeTileBody(ctx: Ctx, themeName: string, palette: TilePalette): void {
+  ctx.fillStyle = hex(palette.fill);
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = hex(palette.edge);
+  switch (themeName) {
+    case 'lcd':
+      ctx.globalAlpha = 0.35;
+      for (let y = 4; y < 32; y += 8) {
+        for (let x = 4; x < 32; x += 8) ctx.fillRect(x, y, 2, 2);
+      }
+      break;
+    case 'glitch':
+      ctx.globalAlpha = 0.4;
+      ctx.fillRect(4, 10, 20, 1);
+      ctx.fillRect(10, 19, 18, 1);
+      ctx.fillRect(2, 26, 12, 1);
+      break;
+    default:
+      ctx.globalAlpha = themeName === 'neon' ? 0.35 : 0.5;
+      ctx.fillRect(0, 0, 32, 1);
+      ctx.fillRect(0, 31, 32, 1);
+      ctx.fillRect(0, 0, 1, 32);
+      ctx.fillRect(31, 0, 1, 32);
+      break;
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Generates the two solid-tile textures for a themed channel (idempotent) and
+ * returns their keys: `top` for exposed tiles, `fill` for buried ones.
+ */
+export function ensureThemeTiles(
+  scene: Phaser.Scene,
+  themeName: string,
+  palette: TilePalette,
+): { top: string; fill: string } {
+  const keys = { top: `tile-top-${themeName}`, fill: `tile-fill-${themeName}` };
+  makeCanvas(scene, keys.fill, 32, 32, (ctx) => drawThemeTileBody(ctx, themeName, palette));
+  makeCanvas(scene, keys.top, 32, 32, (ctx) => {
+    drawThemeTileBody(ctx, themeName, palette);
+    ctx.fillStyle = hex(palette.top);
+    ctx.fillRect(0, 0, 32, 6);
+    ctx.fillStyle = hex(palette.edge);
+    ctx.fillRect(0, 6, 32, 1);
+  });
+  return keys;
 }
