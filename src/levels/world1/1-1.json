@@ -1,7 +1,7 @@
 {
   "id": "1-1",
   "world": 1,
-  "name": "First Steps",
+  "name": "Warm Up",
   "theme": "meadow",
   "playerStart": {
     "x": 2,
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
+  "hint": "A/D or arrows to move. Space to jump. Stomp the static blobs.",
   "map": [
     "................................................................",
     "................................................................",

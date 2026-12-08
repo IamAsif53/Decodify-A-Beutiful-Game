@@ -1,7 +1,7 @@
 {
   "id": "1-2",
   "world": 1,
-  "name": "The Toolkit",
+  "name": "Color Bars",
   "theme": "dusk",
   "playerStart": {
     "x": 2,
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Springs launch you higher. Ride the moving platform over the gap.",
+  "hint": "Springs launch you high. Ride the moving platform across.",
   "map": [
     "........................................................................",
     "........................................................................",
@@ -38,11 +38,11 @@
       "type": "npc.keeper",
       "x": 5,
       "y": 14,
-      "name": "Keeper",
+      "name": "Tech",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "The tower went dark.",
+        "Every channel is scrambled. Collect letters and spell the word.",
+        "Night Drive needs the C key, trust me."
       ]
     },
     {
