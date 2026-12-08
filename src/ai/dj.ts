@@ -104,7 +104,9 @@ function hintLevel(def: LevelDef | undefined): HintLevel {
 
 function currentHint(def: LevelDef | undefined): MissingHint | null {
   if (!def) return null;
-  const at = playerTile ?? def.playerStart;
+  const cp = session.checkpoint;
+  const home = cp && cp.levelId === def.id ? { x: cp.x, y: cp.y } : def.playerStart;
+  const at = playerTile ?? home;
   return nearestMissingHint(hintLevel(def), session.glyphs, at);
 }
 

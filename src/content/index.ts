@@ -1,6 +1,7 @@
 import { registerEntity } from '@/core/Registry';
 import { GAME } from '@/config/game';
 import { BandBlock } from '@/entities/BandBlock';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { CipherGate } from '@/entities/CipherGate';
 import { Coin } from '@/entities/Coin';
 import { Glyph } from '@/entities/Glyph';
@@ -11,6 +12,7 @@ import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
 import { StaticJammer } from '@/entities/enemies/StaticJammer';
 import { Walker } from '@/entities/enemies/Walker';
 import { normalizeLetter, normalizeWord } from '@/systems/cipher';
+import { session } from '@/systems/session';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -75,6 +77,18 @@ registerEntity('gate.cipher', (scene, spec) => {
     return null;
   }
   return new CipherGate(scene, spec.x, spec.y, word, clampInt(spec.h, 3, 1, 8));
+});
+
+registerEntity('checkpoint', (scene, spec) => {
+  const size = GAME.TILE_SIZE;
+  const cp = session.checkpoint;
+  // Starts lit when this is the antenna the player last saved at.
+  const lit =
+    cp !== null &&
+    cp.levelId === scene.levelDef.id &&
+    cp.x === Math.floor(spec.x / size) &&
+    cp.y === Math.floor(spec.y / size);
+  return new Checkpoint(scene, spec.x, spec.y, lit);
 });
 
 registerEntity('block.band', (scene, spec) => {

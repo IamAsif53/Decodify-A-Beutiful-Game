@@ -93,13 +93,23 @@
       "h": 8
     },
     {
+      "type": "checkpoint",
+      "x": 73,
+      "y": 14
+    },
+    {
+      "type": "checkpoint",
+      "x": 101,
+      "y": 14
+    },
+    {
       "type": "enemy.walker",
       "x": 25,
       "y": 14
     },
     {
       "type": "enemy.walker",
-      "x": 77,
+      "x": 79,
       "y": 14
     },
     {

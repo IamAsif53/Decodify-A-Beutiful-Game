@@ -1,4 +1,14 @@
 import { bus } from '@/core/EventBus';
+import type { Band } from '@/types';
+
+/** A saved respawn point: where, which letters were held, and which band. */
+export interface Checkpoint {
+  levelId: string;
+  x: number;
+  y: number;
+  glyphs: string[];
+  band: Band;
+}
 
 /**
  * Per-attempt state that must survive a scene restart but not a new run:
@@ -10,12 +20,14 @@ class Session {
   levelId = '';
   glyphs: string[] = [];
   deaths = 0;
+  checkpoint: Checkpoint | null = null;
 
   /** Call at the start of every attempt. Deaths only reset on a new level. */
   enterLevel(id: string): void {
     if (id !== this.levelId) {
       this.levelId = id;
       this.deaths = 0;
+      this.checkpoint = null;
     }
     this.glyphs = [];
   }
@@ -24,6 +36,17 @@ class Session {
     this.levelId = '';
     this.glyphs = [];
     this.deaths = 0;
+    this.checkpoint = null;
+  }
+
+  setCheckpoint(cp: Checkpoint): void {
+    this.checkpoint = { ...cp, glyphs: [...cp.glyphs] };
+  }
+
+  /** Replace the held letters (respawn from a checkpoint). */
+  restoreGlyphs(list: readonly string[]): void {
+    this.glyphs = [...list];
+    bus.emit('glyphs:changed', { glyphs: [...this.glyphs] });
   }
 
   addGlyph(letter: string): void {

@@ -33,6 +33,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   readonly spec: PlayerSpec;
   dead = false;
+  /** Scene time until which the respawn blink plays (visual only). */
+  blinkUntil = 0;
 
   private coyote = 0;
   private buffer = 0;
@@ -122,7 +124,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // --- invulnerability blink -------------------------------------------
-    this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    if (time < this.blinkUntil) {
+      // Respawn blink: alpha 0.3 <-> 1, four flickers over ~600 ms.
+      this.setAlpha(0.3 + 0.7 * (0.5 + 0.5 * Math.cos((this.blinkUntil - time) / 150 * Math.PI * 2)));
+    } else {
+      this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    }
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */

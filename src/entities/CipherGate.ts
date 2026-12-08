@@ -83,21 +83,22 @@ export class CipherGate extends Phaser.GameObjects.Container {
     this.once(Phaser.GameObjects.Events.DESTROY, () => this.cleanup());
     scene.events.once('shutdown', () => this.cleanup());
 
-    this.refresh();
+    // Spawned already-spellable (respawn from a checkpoint): start open.
+    this.refresh(true);
   }
 
   private cleanup(): void {
     this.unsubscribe();
   }
 
-  private refresh(): void {
+  private refresh(instant = false): void {
     if (!this.scene || this.opened) return;
     const lit = slotStates(session.glyphs, this.word);
     this.slots.forEach((slot, i) => slot.setColor(lit[i] ? LIT : DIM));
-    if (canSpell(session.glyphs, this.word)) this.open();
+    if (canSpell(session.glyphs, this.word)) this.open(instant);
   }
 
-  private open(): void {
+  private open(instant = false): void {
     if (this.opened) return;
     this.opened = true;
     this.unsubscribe();
@@ -106,6 +107,14 @@ export class CipherGate extends Phaser.GameObjects.Container {
 
     (this.collider.body as Phaser.Physics.Arcade.StaticBody).enable = false;
     this.glow?.remove();
+
+    if (instant) {
+      // No animation, sound, or `gate:opened` event: it was never closed.
+      this.setVisible(false);
+      this.slots.forEach((s) => s.destroy());
+      this.slots = [];
+      return;
+    }
 
     scene.tweens.add({
       targets: this,
@@ -117,6 +126,8 @@ export class CipherGate extends Phaser.GameObjects.Container {
 
     const topY = this.y + size / 2 - this.heightPx;
     scene.burst(this.x, topY + this.heightPx / 2, 0x19e3d0, 14);
+    scene.cameras.main.shake(100, 0.004);
+    scene.cameras.main.flash(120, 25, 227, 208, false);
     bus.emit('gate:opened', { word: this.word });
 
     const label = scene.add

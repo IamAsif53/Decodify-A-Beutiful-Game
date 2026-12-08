@@ -137,4 +137,17 @@ describe('validateLevel: Signal Lost objects', () => {
     );
     expect(ok.errors).toEqual([]);
   });
+
+  it('checks checkpoint placement', () => {
+    const ok = validateLevel(level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'checkpoint', x: 2, y: 2 }] }));
+    expect(ok.errors).toEqual([]);
+    expect(ok.warnings).toEqual([]);
+
+    const inside = validateLevel(level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'checkpoint', x: 0, y: 1 }] }));
+    expect(inside.errors.join(' ')).toContain('inside a solid tile');
+
+    const floating = validateLevel(level({ objects: [{ type: 'goal', x: 3, y: 2 }, { type: 'checkpoint', x: 2, y: 1 }] }));
+    expect(floating.errors).toEqual([]);
+    expect(floating.warnings.join(' ')).toContain('no solid ground');
+  });
 });

@@ -52,3 +52,40 @@ describe('session', () => {
     expect(session.deaths).toBe(0);
   });
 });
+
+describe('session checkpoint', () => {
+  const cp = { levelId: '2-3', x: 74, y: 14, glyphs: ['C', 'O', 'D', 'E'], band: 'B' as const };
+
+  it('setCheckpoint stores a copy; restoreGlyphs replaces letters and emits', () => {
+    const seen: string[][] = [];
+    bus.on('glyphs:changed', ({ glyphs }) => seen.push(glyphs));
+    session.enterLevel('2-3');
+    session.setCheckpoint(cp);
+    cp.glyphs.push('X');
+    expect(session.checkpoint?.glyphs).toEqual(['C', 'O', 'D', 'E']);
+    cp.glyphs.pop();
+
+    session.enterLevel('2-3');
+    expect(session.glyphs).toEqual([]);
+    session.restoreGlyphs(session.checkpoint!.glyphs);
+    expect(session.glyphs).toEqual(['C', 'O', 'D', 'E']);
+    expect(seen).toEqual([['C', 'O', 'D', 'E']]);
+    expect(session.checkpoint?.band).toBe('B');
+  });
+
+  it('reset clears the checkpoint', () => {
+    session.enterLevel('2-3');
+    session.setCheckpoint(cp);
+    session.reset();
+    expect(session.checkpoint).toBeNull();
+  });
+
+  it('enterLevel keeps it for the same id and clears it for a new id', () => {
+    session.enterLevel('2-3');
+    session.setCheckpoint(cp);
+    session.enterLevel('2-3');
+    expect(session.checkpoint?.x).toBe(74);
+    session.enterLevel('2-2');
+    expect(session.checkpoint).toBeNull();
+  });
+});

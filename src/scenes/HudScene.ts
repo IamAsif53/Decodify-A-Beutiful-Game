@@ -6,7 +6,7 @@ import { isMuted } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { channel } from '@/systems/channel';
-import { normalizeWord, slotStates } from '@/systems/cipher';
+import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { TouchControls } from '@/ui/TouchControls';
@@ -65,6 +65,10 @@ export class HudScene extends Phaser.Scene {
       .map((o) => normalizeWord(o.word))
       .filter((w): w is string => w !== null);
     this.wordIndex = 0;
+    // Respawning from a checkpoint: gates already spellable start open.
+    while (this.words[this.wordIndex] && canSpell(session.glyphs, this.words[this.wordIndex])) {
+      this.wordIndex += 1;
+    }
     this.wordSlots = [];
     this.wordLabel = undefined;
     this.bandText = undefined;

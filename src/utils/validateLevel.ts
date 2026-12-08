@@ -154,6 +154,18 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         if (object.h !== undefined && !isIntIn(object.h, 1, 8)) {
           fail(`${where} \`h\` must be an integer from 1 to 8`);
         }
+      } else if (object.type === 'checkpoint') {
+        const cx = Math.floor(object.x);
+        const cy = Math.floor(object.y);
+        const here = kindForChar(level as LevelDef, rows[cy]?.[cx] ?? '.');
+        if (here === 'solid') {
+          fail(`${where} is inside a solid tile`);
+        } else {
+          const below = kindForChar(level as LevelDef, rows[cy + 1]?.[cx] ?? '.');
+          if (below !== 'solid' && below !== 'oneway') {
+            warn(`${where} has no solid ground below it`);
+          }
+        }
       } else if (object.type === 'block.band') {
         if (object.band !== 'A' && object.band !== 'B') {
           fail(`${where} \`band\` must be "A" or "B"`);

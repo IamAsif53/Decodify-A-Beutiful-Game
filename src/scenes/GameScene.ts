@@ -9,6 +9,7 @@ import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import { playSfx } from '@/core/sfx';
 import { BAND_COLOR, type BandBlock } from '@/entities/BandBlock';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { Glyph } from '@/entities/Glyph';
@@ -37,6 +38,7 @@ export interface WorldGroups {
   glyphs: Phaser.Physics.Arcade.Group;
   gates: Phaser.Physics.Arcade.StaticGroup;
   bands: Phaser.Physics.Arcade.StaticGroup;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -63,6 +65,9 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  /** Landing-dust tracking: where the player left the ground, and whether they were grounded. */
+  private wasGrounded = false;
+  private leaveY = 0;
 
   constructor() {
     super(SCENES.GAME);
@@ -79,10 +84,19 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.hitStopping = false;
     this.lastJamReported = 0;
     this.platformPrev.clear();
     channel.reset();
     session.enterLevel(def.id);
+
+    // Respawn from a relay antenna: restore letters BEFORE the level is built
+    // so cipher gates that are already spellable start open.
+    const cp = session.checkpoint?.levelId === def.id ? session.checkpoint : null;
+    if (cp) {
+      session.restoreGlyphs(cp.glyphs);
+      channel.band = cp.band;
+    }
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -101,13 +115,18 @@ export class GameScene extends Phaser.Scene {
       glyphs: this.physics.add.group({ allowGravity: false }),
       gates: this.physics.add.staticGroup(),
       bands: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const start = cp ?? def.playerStart;
+    const spawn = this.level.tileToWorld(start.x, start.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+    this.player.blinkUntil = this.time.now + 600;
+    this.wasGrounded = false;
+    this.leaveY = this.player.y;
 
     this.setupCamera();
     this.setupCollisions();
@@ -130,6 +149,8 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
 
     this.events.once('shutdown', () => {
+      // The physics plugin may already have released its world here.
+      this.physics.world?.resume();
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -151,6 +172,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.carryRiders();
     this.updateJamming();
+    this.trackLanding();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
@@ -187,6 +209,10 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
     });
 
     this.physics.add.overlap(this.player, this.groups.glyphs, (_p, object) => {
@@ -235,6 +261,25 @@ export class GameScene extends Phaser.Scene {
     if (!coin.collect()) return;
     gameState.addCoin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
+    this.floatText(coin.x, coin.y - 14, '+10', '#ffd166', true);
+  }
+
+  private handleCheckpoint(cp: Checkpoint): void {
+    if (cp.isLit || this.dying || this.finished) return;
+    for (const other of this.groups.checkpoints.getChildren()) {
+      if (other !== cp) (other as Checkpoint).setLit(false);
+    }
+    session.setCheckpoint({
+      levelId: this.levelDef.id,
+      x: cp.tileX,
+      y: cp.tileY,
+      glyphs: [...session.glyphs],
+      band: channel.band,
+    });
+    cp.setLit(true);
+    playSfx('sfx_checkpoint', 0.5);
+    this.floatText(cp.x, cp.y - 50, 'SIGNAL SAVED', '#19e3d0');
+    this.burst(cp.x, cp.y - 24, 0x19e3d0, 8);
   }
 
   private handleGlyph(glyph: Glyph): void {
@@ -255,6 +300,8 @@ export class GameScene extends Phaser.Scene {
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
+      this.floatText(enemy.x, enemy.y - 24, `+${enemy.points}`, '#ffffff', true);
+      this.hitStop(60);
       bus.emit('enemy:stomped', { x: enemy.x, y: enemy.y, points: enemy.points });
       return;
     }
@@ -325,12 +372,29 @@ export class GameScene extends Phaser.Scene {
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    const banner = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 40, 'SIGNAL RESTORED', {
+        fontFamily: GAME.PIXEL,
+        fontSize: '22px',
+        color: '#19e3d0',
+        stroke: '#0b0716',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.overlay)
+      .setScale(0.6);
+    this.tweens.add({ targets: banner, scale: 1, duration: 320, ease: 'Back.easeOut' });
+
+    this.time.delayedCall(700, () => this.finishRun('complete'));
   }
 
   private finishRun(outcome: RunResult['outcome']): void {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
+    // A cleared level never resumes from an antenna. After a game over the
+    // checkpoint stays, so an arcade CONTINUE resumes from the last antenna.
+    if (outcome === 'complete') session.checkpoint = null;
     if (outcome === 'gameover') {
       bus.emit('game:over', { levelId: this.levelDef.id, coins: gameState.coins, score: gameState.score });
     }
@@ -416,9 +480,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Short text that rises and fades. */
-  floatText(x: number, y: number, text: string, color: string): void {
+  floatText(x: number, y: number, text: string, color: string, small = false): void {
     const label = this.add
-      .text(x, y, text, { fontFamily: GAME.PIXEL, fontSize: '10px', color })
+      .text(
+        x,
+        y,
+        text,
+        small
+          ? { fontFamily: GAME.TERM, fontSize: '18px', color, stroke: '#0b0716', strokeThickness: 3 }
+          : { fontFamily: GAME.PIXEL, fontSize: '10px', color },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.effects);
     this.tweens.add({
@@ -471,10 +542,45 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  burst(x: number, y: number, tint: number, quantity: number): void {
+  private hitStopping = false;
+
+  /** Freeze physics for a few ms on impact. Always resumes (also on shutdown). */
+  private hitStop(ms: number): void {
+    if (this.hitStopping) return;
+    this.hitStopping = true;
+    this.physics.world.pause();
+    this.time.delayedCall(ms, () => {
+      this.hitStopping = false;
+      this.physics.world?.resume();
+    });
+  }
+
+  /** Dust puff when landing after dropping more than ~2 tiles. */
+  private trackLanding(): void {
+    const body = this.player.body;
+    const grounded = body.blocked.down || body.touching.down;
+    if (this.wasGrounded && !grounded) this.leaveY = this.player.y;
+    if (!this.wasGrounded && grounded) {
+      if (this.player.y - this.leaveY > GAME.TILE_SIZE * 2) {
+        const feetY = body.bottom;
+        this.burst(this.player.x, feetY, 0xd8d2e8, 2, { min: 165, max: 195 }, 70);
+        this.burst(this.player.x, feetY, 0xd8d2e8, 2, { min: -15, max: 15 }, 70);
+      }
+    }
+    this.wasGrounded = grounded;
+  }
+
+  burst(
+    x: number,
+    y: number,
+    tint: number,
+    quantity: number,
+    angle: { min: number; max: number } = { min: 200, max: 340 },
+    maxSpeed = 190,
+  ): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
-      speed: { min: 60, max: 190 },
-      angle: { min: 200, max: 340 },
+      speed: { min: Math.min(60, maxSpeed / 2), max: maxSpeed },
+      angle,
       lifespan: 420,
       gravityY: 520,
       scale: { start: 0.9, end: 0 },
