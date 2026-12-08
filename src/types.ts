@@ -49,7 +49,20 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'lcd' | 'neon' | 'glitch';
+
+/** How the parallax backdrop is drawn. `hills` is the starter look. */
+export type BackdropStyle = 'hills' | 'lcd' | 'neon' | 'glitch';
+
+/** Colours for generated solid tiles in themed channels. */
+export interface TilePalette {
+  /** Top face of an exposed solid tile. */
+  top: number;
+  /** Body of a solid tile. */
+  fill: number;
+  /** Edge / detail lines. */
+  edge: number;
+}
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,7 +71,17 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Backdrop layout. Defaults to `hills`. */
+  style?: BackdropStyle;
+  /** Themed tile colours. Starter themes omit this and keep the grass/dirt art. */
+  tile?: TilePalette;
 }
+
+/** Which colour band of channel blocks is currently solid. */
+export type Band = 'A' | 'B';
+
+/** What killed the player, for HUD, audio and the Signal FM DJ. */
+export type DeathCause = 'spike' | 'enemy' | 'fall';
 
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
@@ -77,6 +100,28 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+
+  /* ---- Signal Lost additions (contract shared by every feature) ---- */
+  /** Letters collected in the current attempt, in pickup order. */
+  'glyphs:changed': { glyphs: string[] };
+  /** A cipher gate opened. */
+  'gate:opened': { word: string };
+  /** The active channel band changed, or its jam state changed. */
+  'channel:changed': { band: Band; jammed: boolean };
+  /** A flip was refused: jammed by a Static Jammer, or a block would close on the player. */
+  'channel:denied': { reason: 'jammed' | 'blocked' };
+  /** Strongest nearby jammer, 0 (none) to 1 (on top of you). */
+  'jammer:near': { strength: number };
+  /** The player died. `deaths` counts deaths in this level since it was entered from outside. */
+  'player:died': { levelId: string; cause: DeathCause; deaths: number };
+  /** The player left the ground with a jump. */
+  'player:jumped': { x: number; y: number };
+  /** An enemy was stomped. */
+  'enemy:stomped': { x: number; y: number; points: number };
+  /** A Signal FM line to show on the HUD radio ticker. */
+  'radio:line': { text: string; source: 'live' | 'tape' };
+  /** Whether the last AI request succeeded (LIVE) or the game is on authored lines (TAPE). */
+  'ai:status': { live: boolean };
 }
 
 /** Result handed to the ResultScene. */

@@ -29,6 +29,39 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
   },
+
+  /* ---- Signal Lost channels ---- */
+
+  /** CH 01 Green Glass: an early-2000s monochrome handset screen. */
+  lcd: {
+    sky: 0x9bbc0f,
+    hillFar: 0x8bac0f,
+    hillNear: 0x6f9a2a,
+    cloud: 0x8bac0f,
+    accent: 0x0f380f,
+    style: 'lcd',
+    tile: { top: 0x306230, fill: 0x0f380f, edge: 0x8bac0f },
+  },
+  /** CH 02 Neon Dusk Strip: an 80s neon coastal city at dusk. */
+  neon: {
+    sky: 0x2b1b4f,
+    hillFar: 0x4a2a6e,
+    hillNear: 0x1d1238,
+    cloud: 0xff3d8b,
+    accent: 0xffc857,
+    style: 'neon',
+    tile: { top: 0x19e3d0, fill: 0x241640, edge: 0xff3d8b },
+  },
+  /** CH 03 Chromatic Lag: Gen Z glitchcore / Y2K. */
+  glitch: {
+    sky: 0x1a0b2e,
+    hillFar: 0x2d1550,
+    hillNear: 0x120722,
+    cloud: 0x00f0ff,
+    accent: 0xc6ff00,
+    style: 'glitch',
+    tile: { top: 0xff2e93, fill: 0x1f0f38, edge: 0x00f0ff },
+  },
 };
 
 export function resolveTheme(name?: string): Theme {
