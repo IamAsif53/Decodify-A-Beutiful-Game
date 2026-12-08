@@ -117,11 +117,21 @@ export class LevelSelectScene extends Phaser.Scene {
     this.buildDjBooth();
 
     this.add
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT - 22, GAME.WIDTH, 36, 0x05020e, 0.88)
+      .setDepth(DEPTH.overlay);
+
+    this.add
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 22,
         '← → ↑ ↓ select    ENTER play    1-9 quick play    U unlock all    ESC back',
-        { fontFamily: GAME.TERM, fontSize: '15px', color: '#c5d4ea' },
+        {
+          fontFamily: GAME.TERM,
+          fontSize: '15px',
+          color: '#eaf3ff',
+          stroke: '#05020e',
+          strokeThickness: 4,
+        },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
