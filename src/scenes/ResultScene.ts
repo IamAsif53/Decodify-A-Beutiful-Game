@@ -5,6 +5,7 @@ import { playMusic } from '@/core/sfx';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
+import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
 import { formatTime } from '@/utils/time';
@@ -340,6 +341,7 @@ export class ResultScene extends Phaser.Scene {
 
   private retry(): void {
     this.clearTimers();
+    session.restartLevel();
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
