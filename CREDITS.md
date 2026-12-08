@@ -19,6 +19,7 @@ Every shipped audio and font file, with its source and licence. Nothing here is 
 | `music_dusk` (level 1-2) | [Forgotten Path](https://opengameart.org/content/forgotten-path) | johndekale | CC0 1.0 |
 
 Music files were trimmed, faded at the loop point, and re-encoded to Ogg Vorbis.
+The `.mp3` files next to each `.ogg` are format conversions of the same CC0 sources, made with ffmpeg for Safari.
 
 ## Fonts (`public/fonts/`)
 

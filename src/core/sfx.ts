@@ -38,7 +38,7 @@ function writeMuted(muted: boolean): void {
 
 /** Queue every audio file. Call from a scene's `preload()`. */
 export function preloadAudio(scene: Phaser.Scene): void {
-  for (const key of ALL_AUDIO_KEYS) scene.load.audio(key, `audio/${key}.ogg`);
+  for (const key of ALL_AUDIO_KEYS) scene.load.audio(key, [`audio/${key}.ogg`, `audio/${key}.mp3`]);
 }
 
 /** Play a one-shot sound effect. Safe to call at any time. */
