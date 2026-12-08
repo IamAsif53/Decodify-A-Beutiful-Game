@@ -42,7 +42,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ### Arcade shell and polish
 
-- Channel-guide Level Select, clean Orbitron and Share Tech Mono fonts with smooth scaling, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Channel-guide Level Select with a Signal FM booth where **DJ Nibble** coaches you on the selected channel, a CRT tuning transition into play, Orbitron / Share Tech Mono fonts, and a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
 - Game feel: a short hit-stop on stomps, landing dust, `+10` score pops, a camera kick when a gate opens, a SIGNAL RESTORED banner on the flag, and a respawn blink.
