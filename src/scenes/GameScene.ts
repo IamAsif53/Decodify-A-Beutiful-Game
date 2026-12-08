@@ -98,6 +98,9 @@ export class GameScene extends Phaser.Scene {
       channel.band = cp.band;
     }
     gameState.startLevel(def.id);
+    // Respawning at an antenna resumes the clock from when it was touched, so a
+    // checkpoint can never record a falsely short best time.
+    if (cp?.timeMs) gameState.levelTimeMs = cp.timeMs;
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -276,6 +279,7 @@ export class GameScene extends Phaser.Scene {
       y: cp.tileY,
       glyphs: [...session.glyphs],
       band: channel.band,
+      timeMs: gameState.levelTimeMs,
     });
     cp.setLit(true);
     playSfx('sfx_checkpoint', 0.5);

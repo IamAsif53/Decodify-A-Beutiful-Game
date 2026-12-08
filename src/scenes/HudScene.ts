@@ -10,6 +10,7 @@ import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { TouchControls } from '@/ui/TouchControls';
+import { formatTime } from '@/utils/time';
 import type { Band, ThemeName } from '@/types';
 
 const BAND_CSS: Record<Band, string> = { A: '#ff3d8b', B: '#19e3d0' };
@@ -28,6 +29,8 @@ const BAND_CSS: Record<Band, string> = { A: '#ff3d8b', B: '#19e3d0' };
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private timeText!: Phaser.GameObjects.Text;
+  private lastTenths = -1;
   private livesText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
@@ -93,6 +96,11 @@ export class HudScene extends Phaser.Scene {
       .text(112, 28, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#dbe7ff' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
+    this.timeText = this.add
+      .text(250, 28, '', { fontFamily: GAME.TERM, fontSize: '22px', color: '#9fe8ff' })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+    this.lastTenths = -1;
 
     this.add
       .text(GAME.WIDTH / 2, 8, `${ch.number} · ${ch.name}`, {
@@ -213,6 +221,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   override update(): void {
+    const tenths = Math.floor(gameState.levelTimeMs / 100);
+    if (tenths !== this.lastTenths) {
+      this.lastTenths = tenths;
+      this.timeText.setText(`TIME ${formatTime(gameState.levelTimeMs)}`);
+    }
     const muted = isMuted();
     if (muted !== this.lastMuted) {
       this.lastMuted = muted;

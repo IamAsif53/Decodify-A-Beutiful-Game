@@ -4,6 +4,7 @@ import { CHANNELS, resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { playMusic, playSfx } from '@/core/sfx';
 import { WORLDS } from '@/levels/worlds';
+import { formatTime } from '@/utils/time';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
@@ -183,7 +184,10 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         0,
         height * 0.26,
-        best ? `best ${best.coins} coins · ${best.score} pts` : 'not played yet',
+        best
+          ? `best ${best.coins} coins · ${best.score} pts` +
+              (best.timeMs !== undefined ? ` · ${formatTime(best.timeMs)}` : '')
+          : 'not played yet',
         {
           fontFamily: GAME.TERM,
           fontSize: '16px',

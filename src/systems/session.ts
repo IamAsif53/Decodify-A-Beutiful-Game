@@ -8,6 +8,8 @@ export interface Checkpoint {
   y: number;
   glyphs: string[];
   band: Band;
+  /** Level timer when the antenna was touched, so a respawn keeps the clock honest. */
+  timeMs?: number;
 }
 
 /**
