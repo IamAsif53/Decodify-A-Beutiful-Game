@@ -17,6 +17,8 @@ import type { TilePalette } from '@/types';
 export const TEX = {
   hero: 'hero',
   walker: 'walker',
+  glitchWalker: 'glitch-walker',
+  jammer: 'jammer',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
@@ -311,6 +313,73 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
+function drawGlitchWalker(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, squash: number, footShift: number) => {
+    const h = 18 + squash;
+    const top = 30 - h;
+    // split outline: cyan to the right, pink to the left
+    ctx.fillStyle = '#00f0ff';
+    rounded(ctx, ox + 7, top, 20, h, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ff2e93';
+    rounded(ctx, ox + 5, top, 20, h, 8);
+    ctx.fill();
+    ctx.fillStyle = '#1a0b2e';
+    rounded(ctx, ox + 6, top, 20, h, 8);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 12, top + 8, 3);
+    ctx.fill();
+    circle(ctx, ox + 20, top + 8, 3);
+    ctx.fill();
+
+    ctx.fillStyle = '#1a0b2e';
+    rounded(ctx, ox + 7 + footShift, 27, 7, 4, 2);
+    ctx.fill();
+    rounded(ctx, ox + 18 - footShift, 27, 7, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillRect(ox + 8 + footShift, 30, 6, 1);
+    ctx.fillStyle = '#ff2e93';
+    ctx.fillRect(ox + 18 - footShift, 30, 6, 1);
+  };
+  frame(0, 0, 1);
+  frame(32, 2, -1);
+}
+
+function drawJammer(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 96, 32);
+  for (let i = 0; i < 3; i++) {
+    const ox = i * 32;
+    const rand = seededRandom(7001 + i * 131);
+    // antenna
+    ctx.fillStyle = '#8a7fb0';
+    ctx.fillRect(ox + 16, 5, 1, 6);
+    ctx.fillStyle = '#ff2e93';
+    ctx.fillRect(ox + 15, 3, 3, 3);
+    // CRT box
+    ctx.fillStyle = '#2b1b4f';
+    rounded(ctx, ox + 4, 10, 24, 20, 4);
+    ctx.fill();
+    // screen with per-frame noise
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(ox + 7, 13, 18, 14);
+    for (let y = 13; y < 27; y += 2) {
+      for (let x = 7; x < 25; x += 2) {
+        const v = Math.floor(80 + rand() * 175);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(ox + x, y, 2, 2);
+      }
+    }
+    // feet
+    ctx.fillStyle = '#ff2e93';
+    ctx.fillRect(ox + 8, 30, 3, 1);
+    ctx.fillRect(ox + 21, 30, 3, 1);
+  }
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const body = '#f7a83c';
@@ -441,6 +510,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.glitchWalker, 64, 32, drawGlitchWalker);
+  makeCanvas(scene, TEX.jammer, 96, 32, drawJammer);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -454,6 +525,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.glitchWalker, 2, 32);
+  addStripFrames(scene, TEX.jammer, 3, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

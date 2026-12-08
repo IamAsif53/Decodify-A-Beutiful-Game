@@ -7,6 +7,8 @@ import { Glyph } from '@/entities/Glyph';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { GlitchWalker } from '@/entities/enemies/GlitchWalker';
+import { StaticJammer } from '@/entities/enemies/StaticJammer';
 import { Walker } from '@/entities/enemies/Walker';
 import { normalizeLetter, normalizeWord } from '@/systems/cipher';
 
@@ -85,6 +87,9 @@ registerEntity('block.band', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+registerEntity('enemy.glitch', (scene, spec) => new GlitchWalker(scene, spec.x, spec.y));
+registerEntity('enemy.jammer', (scene, spec) => new StaticJammer(scene, spec.x, spec.y));
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).

@@ -50,3 +50,12 @@ export class ChannelState {
 }
 
 export const channel = new ChannelState();
+
+/**
+ * How strongly a Static Jammer jams the channel: 1 on top of it, falling
+ * linearly to 0 at `radiusPx`. Clamped to 0..1.
+ */
+export function jamStrength(distPx: number, radiusPx: number): number {
+  if (!(radiusPx > 0)) return 0;
+  return Math.min(1, Math.max(0, 1 - Math.max(0, distPx) / radiusPx));
+}

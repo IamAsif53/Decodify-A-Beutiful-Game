@@ -17,7 +17,8 @@ import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
-import { channel } from '@/systems/channel';
+import { StaticJammer, JAM_RADIUS } from '@/entities/enemies/StaticJammer';
+import { channel, jamStrength } from '@/systems/channel';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -58,6 +59,7 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private lastTileReport = 0;
+  private lastJamReported = 0;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -77,6 +79,7 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.lastJamReported = 0;
     this.platformPrev.clear();
     channel.reset();
     session.enterLevel(def.id);
@@ -147,6 +150,7 @@ export class GameScene extends Phaser.Scene {
       setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
     }
     this.carryRiders();
+    this.updateJamming();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');
   }
@@ -350,6 +354,28 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ---------------------------------------------------------- channel flip */
+
+  /** Strongest jam from any living Static Jammer decides whether C is jammed. */
+  private updateJamming(): void {
+    let strongest = 0;
+    for (const child of this.groups.enemies.getChildren()) {
+      if (!(child instanceof StaticJammer) || !child.alive) continue;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, child.x, child.y);
+      strongest = Math.max(strongest, jamStrength(dist, JAM_RADIUS));
+    }
+
+    const jammed = strongest > 0;
+    if (jammed !== channel.jammed) {
+      channel.jammed = jammed;
+      bus.emit('channel:changed', { band: channel.band, jammed });
+      if (jammed) playSfx('sfx_static', 0.4);
+    }
+    if (Math.abs(strongest - this.lastJamReported) >= 0.1 || (strongest === 0 && this.lastJamReported !== 0)) {
+      this.lastJamReported = strongest;
+      bus.emit('jammer:near', { strength: strongest });
+    }
+  }
+
 
   private flipChannel(): void {
     if (this.finished || this.dying || this.player.dead) return;

@@ -25,6 +25,25 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
+
+  create(
+    scene,
+    'glitch-walk',
+    [
+      { key: TEX.glitchWalker, frame: 0 },
+      { key: TEX.glitchWalker, frame: 1 },
+    ],
+    6,
+    -1,
+  );
+
+  create(
+    scene,
+    'jammer-static',
+    [0, 1, 2].map((frame) => ({ key: TEX.jammer, frame })),
+    12,
+    -1,
+  );
 }
 
 function create(

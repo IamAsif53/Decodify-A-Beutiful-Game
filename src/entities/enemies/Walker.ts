@@ -9,7 +9,7 @@ import type { GameScene } from '@/scenes/GameScene';
  * easy to reason about. Copy this class to make your own patrol enemy.
  */
 export class Walker extends Enemy {
-  private dir = -1;
+  protected dir = -1;
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.walker, 0);

@@ -282,6 +282,21 @@
       "type": "coin",
       "x": 119,
       "y": 14
+    },
+    {
+      "type": "enemy.glitch",
+      "x": 67,
+      "y": 14
+    },
+    {
+      "type": "enemy.glitch",
+      "x": 119,
+      "y": 14
+    },
+    {
+      "type": "enemy.jammer",
+      "x": 49,
+      "y": 12
     }
   ]
 }
