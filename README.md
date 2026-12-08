@@ -33,7 +33,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 - **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
 - **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
-- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one, Lag Spike has two. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one; Lag Spike and Rewind have two each. Pressing **`R`** (or Pause → Restart) clears the antenna and starts the level from the beginning. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
 
 ### New enemies
 
@@ -57,7 +57,8 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 | **Mute sound** | **`M`** (saved) |
 | **Signal FM AI on or off** | **`F`** (saved) |
 | Pause | `Esc` or `P` |
-| Restart level | `R` |
+| Restart level | `R` (clears checkpoint; starts from the beginning) |
+| Quit to Level Select | `Q` (from Pause) |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
