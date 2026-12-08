@@ -129,6 +129,7 @@ export class LevelSelectScene extends Phaser.Scene {
         this.startSelected();
       }
     });
+    this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 
   private createCard(

@@ -151,7 +151,11 @@ export class GameScene extends Phaser.Scene {
 
     this.bindKeys();
 
+    const offFlip = bus.on('input:flip', () => this.flipChannel());
+    this.cameras.main.fadeIn(220, 0, 0, 0);
+
     this.events.once('shutdown', () => {
+      offFlip();
       // The physics plugin may already have released its world here.
       this.physics.world?.resume();
       this.scene.stop(SCENES.HUD);

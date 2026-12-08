@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
+import { playMusic } from '@/core/sfx';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
@@ -48,9 +49,11 @@ export class ResultScene extends Phaser.Scene {
 
     if (complete) {
       this.createComplete(data, level?.name ?? data.levelId, next?.id, next?.name, best);
+      this.time.delayedCall(1800, () => playMusic('music_menu'));
     } else {
       this.createGameOver(data);
     }
+    this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 
   private createComplete(

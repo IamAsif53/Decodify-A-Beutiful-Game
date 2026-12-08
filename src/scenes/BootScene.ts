@@ -201,6 +201,7 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+    this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 
   private play(): void {

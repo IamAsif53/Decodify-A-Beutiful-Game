@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { bus } from '@/core/EventBus';
 import { input } from '@/systems/InputManager';
 
 /**
@@ -17,6 +18,7 @@ export class TouchControls {
     this.makeButton(76, GAME.HEIGHT - 76, 38, '◀', 'left');
     this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
     this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
+    this.makeButton(GAME.WIDTH - 190, GAME.HEIGHT - 92, 32, 'C', 'flip');
   }
 
   private makeButton(
@@ -24,11 +26,14 @@ export class TouchControls {
     y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump',
+    action: 'left' | 'right' | 'jump' | 'flip',
   ): void {
+    const isFlip = action === 'flip';
+    const accent = isFlip ? 0xff3d8b : 0xffffff;
+    let flipHeld = false;
     const circle = this.scene.add
-      .circle(x, y, radius, 0xffffff, 0.16)
-      .setStrokeStyle(2, 0xffffff, 0.35)
+      .circle(x, y, radius, accent, isFlip ? 0.2 : 0.16)
+      .setStrokeStyle(2, accent, isFlip ? 0.7 : 0.35)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: false });
@@ -44,8 +49,14 @@ export class TouchControls {
       .setDepth(DEPTH.hud);
 
     const press = (down: boolean) => {
-      input.setTouch(action, down);
-      circle.setFillStyle(0xffffff, down ? 0.34 : 0.16);
+      if (isFlip) {
+        // One flip per tap: fire on the press edge only, never while held.
+        if (down && !flipHeld) bus.emit('input:flip', {});
+        flipHeld = down;
+      } else {
+        input.setTouch(action, down);
+      }
+      circle.setFillStyle(accent, isFlip ? (down ? 0.45 : 0.2) : down ? 0.34 : 0.16);
     };
 
     circle.on('pointerdown', () => press(true));

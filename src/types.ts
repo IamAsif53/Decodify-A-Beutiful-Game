@@ -122,6 +122,8 @@ export interface GameEvents {
   'radio:line': { text: string; source: 'live' | 'tape' };
   /** Whether the last AI request succeeded (LIVE) or the game is on authored lines (TAPE). */
   'ai:status': { live: boolean };
+  /** Touch button asked for a channel flip (same as pressing C). */
+  'input:flip': Record<string, never>;
 }
 
 /** Result handed to the ResultScene. */
