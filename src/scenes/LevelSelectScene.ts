@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { CHANNELS, resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { playMusic, playSfx } from '@/core/sfx';
 import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
@@ -38,6 +39,7 @@ export class LevelSelectScene extends Phaser.Scene {
     // The scene restarts on "U", so reset per-run state here, not in field initialisers.
     this.cards = [];
     this.selected = 0;
+    playMusic('music_menu');
 
     createBackground(this, resolveTheme('neon'), GAME.WIDTH);
 
@@ -113,7 +115,10 @@ export class LevelSelectScene extends Phaser.Scene {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-ESC', () => {
+      playSfx('sfx_back', 0.4);
+      this.scene.start(SCENES.TITLE);
+    });
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
@@ -244,6 +249,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private move(delta: number): void {
+    playSfx('sfx_click', 0.3);
     this.select(this.selected + delta);
   }
 
@@ -262,7 +268,10 @@ export class LevelSelectScene extends Phaser.Scene {
         best = i;
       }
     });
-    if (best >= 0) this.select(best);
+    if (best >= 0) {
+      playSfx('sfx_click', 0.3);
+      this.select(best);
+    }
   }
 
   private startSelected(): void {
@@ -270,10 +279,12 @@ export class LevelSelectScene extends Phaser.Scene {
     if (!card) return;
 
     if (card.locked) {
+      playSfx('sfx_denied', 0.5);
       this.cameras.main.shake(120, 0.004);
       return;
     }
 
+    playSfx('sfx_confirm', 0.5);
     session.reset();
     gameState.startRun(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id });

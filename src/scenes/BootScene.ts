@@ -6,6 +6,7 @@ import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
+import { initAudio, preloadAudio } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 
@@ -40,6 +41,9 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Sound effects and music (public/audio). Missing files only log a warning.
+    preloadAudio(this);
+
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -69,6 +73,7 @@ export class PreloadScene extends Phaser.Scene {
     // Animations are registered *after* preload, so a custom hero sheet is
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
+    initAudio(this.game);
     void loadPixelFonts().then(() => this.scene.start(SCENES.TITLE));
   }
 }

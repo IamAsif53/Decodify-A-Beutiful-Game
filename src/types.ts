@@ -107,7 +107,7 @@ export interface GameEvents {
   /** A cipher gate opened. */
   'gate:opened': { word: string };
   /** The active channel band changed, or its jam state changed. */
-  'channel:changed': { band: Band; jammed: boolean };
+  'channel:changed': { band: Band; jammed: boolean; initial?: boolean };
   /** A flip was refused: jammed by a Static Jammer, or a block would close on the player. */
   'channel:denied': { reason: 'jammed' | 'blocked' };
   /** Strongest nearby jammer, 0 (none) to 1 (on top of you). */

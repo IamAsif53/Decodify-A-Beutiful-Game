@@ -6,6 +6,7 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { playSfx } from '@/core/sfx';
 import { BAND_COLOR, type BandBlock } from '@/entities/BandBlock';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
@@ -106,7 +107,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCamera();
     this.setupCollisions();
     this.applyBand(true);
-    bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed });
+    bus.emit('channel:changed', { band: channel.band, jammed: channel.jammed, initial: true });
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -261,6 +262,7 @@ export class GameScene extends Phaser.Scene {
     // Only launch when not already travelling upward: avoids re-triggering.
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
+    playSfx('sfx_spring', 0.45);
     player.springBounce();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
@@ -319,6 +321,9 @@ export class GameScene extends Phaser.Scene {
   private finishRun(outcome: RunResult['outcome']): void {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
+    if (outcome === 'gameover') {
+      bus.emit('game:over', { levelId: this.levelDef.id, coins: gameState.coins, score: gameState.score });
+    }
 
     const result: RunResult = {
       outcome,
