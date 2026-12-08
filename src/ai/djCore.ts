@@ -1,4 +1,4 @@
-import { TAPE, type TapeKind } from '../data/djLines';
+import { TAPE, WORD_TOKEN, type TapeKind } from '../data/djLines';
 import { missingLetters } from '../systems/cipher';
 
 /**
@@ -85,6 +85,59 @@ export function deathKind(cause: 'spike' | 'enemy' | 'fall' | string, deaths: nu
   if (cause === 'enemy') return 'death_enemy';
   if (cause === 'fall') return 'death_fall';
   return 'death_many';
+}
+
+/* ------------------------------------------------------- event helpers */
+
+const MAX_WORD = 12;
+
+/** Letters only, upper case, at most 12 characters. Empty if nothing usable. */
+export function cleanWord(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.toUpperCase().replace(/[^A-Z]/g, '').slice(0, MAX_WORD);
+}
+
+/** Offline gate line that names the word; falls back to the generic gate tape. */
+export function gateWordTape(word: unknown, seed: number): string {
+  const clean = cleanWord(word);
+  if (!clean) return pickTape('gate', seed);
+  return pickTape('gate_word', seed).split(WORD_TOKEN).join(clean);
+}
+
+/** Only a jammed channel swap earns a tip; `blocked` is ignored. */
+export function isJammedDenial(reason: unknown): boolean {
+  return reason === 'jammed';
+}
+
+/** True once per `reset()`: the jammer warning fires only on the first `jammer:near` of a level. */
+export class OncePerLevel {
+  private done = false;
+  take(): boolean {
+    if (this.done) return false;
+    this.done = true;
+    return true;
+  }
+  reset(): void {
+    this.done = false;
+  }
+}
+
+/** Allows one action per `gapMs`. */
+export class Cooldown {
+  private last = -Infinity;
+  constructor(
+    private readonly now: () => number,
+    private readonly gapMs: number,
+  ) {}
+  take(): boolean {
+    const t = this.now();
+    if (t - this.last < this.gapMs) return false;
+    this.last = t;
+    return true;
+  }
+  reset(): void {
+    this.last = -Infinity;
+  }
 }
 
 /* ------------------------------------------------------------ rate limit */

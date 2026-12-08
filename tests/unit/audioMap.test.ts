@@ -10,10 +10,14 @@ describe('audio map', () => {
     expect(musicForTheme('glitch')).toBe('music_glitch');
     expect(musicForTheme('meadow')).toBe('music_meadow');
     expect(musicForTheme('dusk')).toBe('music_dusk');
-    const levelThemes = ['meadow', 'dusk', 'lcd', 'neon', 'glitch'];
-    const tracks = levelThemes.map((t) => musicForTheme(t));
-    expect(new Set(tracks).size).toBe(levelThemes.length);
-    expect(tracks).not.toContain('music_menu');
+    // Themes allowed to reuse another theme's loop (no dedicated file yet).
+    const SHARED_OK = new Set(['vhs']);
+    expect(musicForTheme('vhs')).toBe('music_neon');
+    const levelThemes = ['meadow', 'dusk', 'lcd', 'neon', 'glitch', 'vhs'];
+    const unique = levelThemes.filter((t) => !SHARED_OK.has(t));
+    const tracks = unique.map((t) => musicForTheme(t));
+    expect(new Set(tracks).size).toBe(unique.length);
+    expect(levelThemes.map((t) => musicForTheme(t))).not.toContain('music_menu');
     expect(musicForTheme(undefined)).toBe('music_menu');
     expect(MUSIC_KEYS).toContain(musicForTheme('anything'));
   });

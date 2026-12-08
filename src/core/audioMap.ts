@@ -44,6 +44,8 @@ const MUSIC_BY_THEME: Record<string, MusicKey> = {
   lcd: 'music_lcd',
   neon: 'music_neon',
   glitch: 'music_glitch',
+  // No dedicated loop yet: VHS reuses the neon track.
+  vhs: 'music_neon',
 };
 
 /** Level music for a theme: every playable level has its own loop; menus use music_menu. */

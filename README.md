@@ -17,7 +17,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 
 ## What we added
 
-### Levels (3 new channels plus a re-dressed tutorial)
+### Levels (4 new channels plus a re-dressed tutorial)
 
 | Channel | Level | Theme | Word | What it teaches |
 | :--- | :--- | :--- | :--- | :--- |
@@ -25,6 +25,7 @@ Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `n
 | CH 01 Green Glass | **2-1 Ping** | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | PING | Letters and cipher gates; first Glitch Walker |
 | CH 02 Neon Dusk Strip | **2-2 Night Drive** | 80s synthwave dusk: striped sun, skyline, palms | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
 | CH 03 Chromatic Lag | **2-3 Lag Spike** | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | CODE, then DECODE | Everything together, two gates |
+| CH 04 VHS Rewind | **2-4 Rewind** | Vaporwave VHS: teal and magenta grid floor, tracking-noise bands, a PLAY OSD | TAPE, then REWIND | Finale: long word, lane blocks over a gap, jammer over spikes, two checkpoints |
 
 Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSON lives in `src/levels/world2/`.
 
@@ -63,7 +64,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ## AI: Signal FM (optional bonus) and offline behaviour
 
-DJ Nibble comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), and when a gate opens. On your **second death in a level** (your last life), he gives a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
+DJ Nibble comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), when a gate opens (he names the word), the first time a Static Jammer gets close, when a jammer blocks your lane flip (a tip, at most once every 8 s), and when you clear the channel. On your **second death in a level** (your last life), he gives a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
 
 - **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 70 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
 - **Never blocks the game:** requests run in the background with an 8 s timeout, at most one in flight, at least 6 s apart, at most 12 per level, and a 30 s back-off after a failure. Replies for an old level are dropped.
@@ -118,7 +119,7 @@ src/
   entities/enemies/GlitchWalker.ts, StaticJammer.ts
   systems/cipher.ts, channel.ts, session.ts, blink.ts
   ui/crt.ts, utils/time.ts      CRT overlay, speedrun time format
-  levels/world2/2-1.json, 2-2.json, 2-3.json
+  levels/world2/2-1.json ... 2-4.json
 public/audio, public/fonts      CC0 sound and music, OFL fonts
 ```
 

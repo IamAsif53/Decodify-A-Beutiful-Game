@@ -20,6 +20,9 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     case 'glitch':
       createGlitchBackdrop(scene, theme, widthPx);
       return;
+    case 'vhs':
+      createVhsBackdrop(scene, theme, widthPx);
+      return;
     default:
       break;
   }
@@ -311,4 +314,89 @@ function createGlitchBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number
   };
   shuffle();
   scene.time.addEvent({ delay: 180, loop: true, callback: shuffle });
+}
+
+/** CH 04: perspective grid floor, tracking-noise bands and a PLAY OSD. */
+function createVhsBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  const rand = seededRandom(53);
+  const TEAL = theme.cloud;
+  const MAGENTA = theme.accent;
+
+  // Sky gradient bands, pinned to the camera.
+  const sky = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.background);
+  const bands = 8;
+  const bandH = Math.ceil(GAME.HEIGHT / bands);
+  for (let i = 0; i < bands; i++) {
+    sky.fillStyle(mix(theme.sky, 0x2a0b3a, (i / (bands - 1)) * 0.8), 1);
+    sky.fillRect(0, i * bandH, GAME.WIDTH, bandH + 1);
+  }
+
+  // Perspective grid floor: converging lines plus horizontal rows that bunch up near the horizon.
+  const horizonY = GAME.HEIGHT - 170;
+  const grid = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.hills);
+  grid.fillStyle(theme.hillFar, 1);
+  grid.fillRect(0, horizonY, GAME.WIDTH, GAME.HEIGHT - horizonY);
+  grid.lineStyle(1, MAGENTA, 0.35);
+  const cx = GAME.WIDTH / 2;
+  for (let i = -12; i <= 12; i++) {
+    grid.beginPath();
+    grid.moveTo(cx + i * 14, horizonY);
+    grid.lineTo(cx + i * 150, GAME.HEIGHT);
+    grid.strokePath();
+  }
+  for (let i = 1; i <= 8; i++) {
+    const t = (i / 8) ** 2;
+    const y = horizonY + t * (GAME.HEIGHT - horizonY);
+    grid.beginPath();
+    grid.moveTo(0, y);
+    grid.lineTo(GAME.WIDTH, y);
+    grid.strokePath();
+  }
+  grid.lineStyle(2, TEAL, 0.6);
+  grid.beginPath();
+  grid.moveTo(0, horizonY);
+  grid.lineTo(GAME.WIDTH, horizonY);
+  grid.strokePath();
+
+  // Slow-scrolling far blocks, like tape dropout speckle.
+  const farWidth = widthPx * 0.2 + GAME.WIDTH;
+  const far = scene.add.graphics().setScrollFactor(0.2).setDepth(DEPTH.hills);
+  const count = Math.min(120, Math.ceil(farWidth / 24));
+  for (let i = 0; i < count; i++) {
+    far.fillStyle(rand() < 0.5 ? TEAL : MAGENTA, 0.05 + rand() * 0.08);
+    far.fillRect(
+      Math.floor(rand() * farWidth),
+      Math.floor(rand() * horizonY),
+      12 + Math.floor(rand() * 10) * 8,
+      3,
+    );
+  }
+
+  // Tracking-noise bands drift down the screen.
+  const noise = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.clouds);
+  for (let i = 0; i < 4; i++) {
+    noise.fillStyle(i % 2 === 0 ? TEAL : 0xffffff, 0.07);
+    noise.fillRect(0, i * 130, GAME.WIDTH, 3 + Math.floor(rand() * 6));
+  }
+  scene.tweens.add({
+    targets: noise,
+    y: { from: -40, to: 60 },
+    duration: 2600,
+    yoyo: true,
+    repeat: -1,
+    ease: 'Sine.easeInOut',
+  });
+
+  // PLAY OSD, top right under the lane badge (the decode row owns the top left).
+  scene.add
+    .text(GAME.WIDTH - 24, 104, 'PLAY \u25B6', {
+      fontFamily: GAME.PIXEL,
+      fontSize: '18px',
+      fontStyle: 'bold',
+      color: '#2ee6d6',
+    })
+    .setOrigin(1, 0)
+    .setScrollFactor(0)
+    .setDepth(DEPTH.clouds)
+    .setAlpha(0.8);
 }

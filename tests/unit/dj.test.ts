@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { TAPE, type TapeKind } from '../../src/data/djLines';
+import { TAPE, WORD_TOKEN, type TapeKind } from '../../src/data/djLines';
 import {
+  Cooldown,
+  OncePerLevel,
   RateLimiter,
+  cleanWord,
   deathKind,
+  gateWordTape,
   hintTape,
   introKind,
+  isJammedDenial,
   nearestMissingHint,
   pickTape,
   validateDjReply,
@@ -45,12 +50,13 @@ describe('validateDjReply', () => {
 
 describe('tape', () => {
   it('has enough lines of the right length for every kind', () => {
-    expect(KINDS).toHaveLength(10);
+    expect(KINDS).toHaveLength(14);
     for (const kind of KINDS) {
       expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
       for (const line of TAPE[kind]) {
         expect(line.length).toBeGreaterThan(0);
-        expect(line.length, line).toBeLessThanOrEqual(60);
+        // `{WORD}` is replaced by up to 12 letters.
+        expect(line.split(WORD_TOKEN).join('ABCDEFGHIJKL').length, line).toBeLessThanOrEqual(60);
         expect(line).not.toMatch(/[^\x20-\x7E]/);
       }
     }
@@ -75,6 +81,62 @@ describe('tape', () => {
     expect(deathKind('fall', 1)).toBe('death_fall');
     expect(deathKind('spike', 3)).toBe('death_many');
     expect(deathKind('fall', 9)).toBe('death_many');
+  });
+});
+
+describe('new event triggers', () => {
+  it('cleans the gate word', () => {
+    expect(cleanWord('tape')).toBe('TAPE');
+    expect(cleanWord('a-b c1!')).toBe('ABC');
+    expect(cleanWord('x'.repeat(30))).toHaveLength(12);
+    expect(cleanWord(undefined)).toBe('');
+    expect(cleanWord(42)).toBe('');
+  });
+
+  it('puts the word into gate tape, or falls back to the generic gate line', () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const line = gateWordTape('tape', seed);
+      expect(line).toContain('TAPE');
+      expect(line).not.toContain(WORD_TOKEN);
+      expect(line.length).toBeLessThanOrEqual(60);
+    }
+    expect(gateWordTape('', 0)).toBe(pickTape('gate', 0));
+    expect(gateWordTape('123', 3)).toBe(pickTape('gate', 3));
+    expect(gateWordTape('ABCDEFGHIJKLMNOP', 1).length).toBeLessThanOrEqual(60);
+  });
+
+  it('only jammed denials get a tip', () => {
+    expect(isJammedDenial('jammed')).toBe(true);
+    expect(isJammedDenial('blocked')).toBe(false);
+    expect(isJammedDenial(undefined)).toBe(false);
+  });
+
+  it('warns about the jammer once per level', () => {
+    const guard = new OncePerLevel();
+    expect(guard.take()).toBe(true);
+    expect(guard.take()).toBe(false);
+    expect(guard.take()).toBe(false);
+    guard.reset();
+    expect(guard.take()).toBe(true);
+  });
+
+  it('limits the channel tip to once per gap', () => {
+    const clock = { t: 0 };
+    const cd = new Cooldown(() => clock.t, 8000);
+    expect(cd.take()).toBe(true);
+    clock.t = 7999;
+    expect(cd.take()).toBe(false);
+    clock.t = 8000;
+    expect(cd.take()).toBe(true);
+    cd.reset();
+    expect(cd.take()).toBe(true);
+  });
+
+  it('has tape for every new kind', () => {
+    for (const kind of ['gate_word', 'jammer_warn', 'channel_jammed', 'level_complete'] as const) {
+      expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
+      for (let seed = 0; seed < 8; seed++) expect(pickTape(kind, seed).length).toBeGreaterThan(0);
+    }
   });
 });
 

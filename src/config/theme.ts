@@ -62,6 +62,16 @@ export const THEMES: Record<ThemeName, Theme> = {
     style: 'glitch',
     tile: { top: 0xff2e93, fill: 0x1f0f38, edge: 0x00f0ff },
   },
+  /** CH 04 VHS Rewind: dark teal and magenta vaporwave tape. */
+  vhs: {
+    sky: 0x07141c,
+    hillFar: 0x0d2b36,
+    hillNear: 0x0a1f29,
+    cloud: 0x2ee6d6,
+    accent: 0xff4fd8,
+    style: 'vhs',
+    tile: { top: 0xff4fd8, fill: 0x0f2a34, edge: 0x2ee6d6 },
+  },
 };
 
 export function resolveTheme(name?: string): Theme {
@@ -80,4 +90,5 @@ export const CHANNELS: Record<
   lcd: { number: 'CH 01', name: 'GREEN GLASS', accent: 0x9bbc0f, accentCss: '#9bbc0f' },
   neon: { number: 'CH 02', name: 'NEON DUSK STRIP', accent: 0xff3d8b, accentCss: '#ff3d8b' },
   glitch: { number: 'CH 03', name: 'CHROMATIC LAG', accent: 0x00f0ff, accentCss: '#00f0ff' },
+  vhs: { number: 'CH 04', name: 'VHS REWIND', accent: 0xff4fd8, accentCss: '#ff4fd8' },
 };

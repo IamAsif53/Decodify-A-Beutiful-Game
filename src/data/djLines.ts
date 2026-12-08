@@ -16,7 +16,14 @@ export type TapeKind =
   | 'death_fall'
   | 'death_many'
   | 'gate'
+  | 'gate_word'
+  | 'jammer_warn'
+  | 'channel_jammed'
+  | 'level_complete'
   | 'hint_generic';
+
+/** Placeholder replaced by the decoded word in `gate_word` lines. */
+export const WORD_TOKEN = '{WORD}';
 
 export const TAPE: Record<TapeKind, string[]> = {
   intro_lcd: [
@@ -81,6 +88,35 @@ export const TAPE: Record<TapeKind, string[]> = {
     'Smooth decode! The road ahead is wide open.',
     'You cracked the cipher! DJ Nibble approves.',
     'Open sesame, or whatever that word was. Run!',
+  ],
+  // `{WORD}` is replaced by the decoded word (at most 12 letters).
+  gate_word: [
+    '{WORD} decoded! That is a clean pull, courier.',
+    'Click! {WORD} cracked. Nice reading!',
+    '{WORD}, loud and clear. The gate is open!',
+    'You spelled {WORD}. DJ Nibble approves.',
+    'Decoded: {WORD}. Now run for the gap!',
+  ],
+  jammer_warn: [
+    'Heads up! A jammer is close. The static is thick here.',
+    'Jammer nearby, courier. Signal is getting squeezed!',
+    'Something is jamming the airwaves. Watch your step.',
+    'That buzzing is a jammer. Keep your distance!',
+    'Careful, a jammer is eating my signal up ahead.',
+  ],
+  channel_jammed: [
+    'Jammed! Step away from it, then press C again.',
+    'No swap in the static. Get clear of the jammer first.',
+    'The jammer blocks C. Back off, then flip the channel.',
+    'Too close to the jammer! Move away before pressing C.',
+    'Channel stuck. Put some distance on that jammer.',
+  ],
+  level_complete: [
+    'Level cleared! That is a wrap on this channel.',
+    'You made it, courier! DJ Nibble salutes you.',
+    'Signal received, package delivered. Great run!',
+    'Smooth ride! Stay tuned for the next stop.',
+    'Channel conquered. Sign-off time, but not for long!',
   ],
   hint_generic: [
     'Psst! Hunt the floating letters to spell the gate word.',

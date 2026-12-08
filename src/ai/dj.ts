@@ -6,10 +6,15 @@ import { missingLetters, normalizeWord } from '@/systems/cipher';
 import type { DeathCause, LevelDef, ThemeName } from '@/types';
 import { askJson } from './client';
 import {
+  Cooldown,
+  OncePerLevel,
   RateLimiter,
+  cleanWord,
   deathKind,
+  gateWordTape,
   hintTape,
   introKind,
+  isJammedDenial,
   nearestMissingHint,
   pickTape,
   validateDjReply,
@@ -42,6 +47,7 @@ export const DJ_SYSTEM = [
 const INTRO_DELAY_MS = 1200;
 const DEATH_LINE_GAP_MS = 3000;
 const AI_TIMEOUT_MS = 8000;
+const CHANNEL_TIP_GAP_MS = 8000;
 
 let started = false;
 let aiOn = true;
@@ -51,6 +57,8 @@ let tapeCounter = Math.floor(Math.random() * 1000);
 let lastDeathLineAt = -Infinity;
 let playerTile: { x: number; y: number } | null = null;
 const limiter = new RateLimiter(() => Date.now());
+const jammerWarn = new OncePerLevel();
+const channelTip = new Cooldown(() => Date.now(), CHANNEL_TIP_GAP_MS);
 /** Spare AI lines per event kind, used before asking again. */
 const spare = new Map<string, string[]>();
 
@@ -234,6 +242,8 @@ function onLevelStarted(payload: { levelId: string }): void {
   limiter.resetLevel();
   spare.clear();
   lastDeathLineAt = -Infinity;
+  jammerWarn.reset();
+  channelTip.reset();
 
   setTimeout(() => {
     if (token !== runToken) return;
@@ -289,11 +299,47 @@ function onPlayerDied(p: { levelId: string; cause: DeathCause; deaths: number })
 }
 
 function onGateOpened(p: { word: string }): void {
+  const word = cleanWord(p.word);
   fire({
-    cacheKey: 'gate',
+    // The line names the word, so spare lines from an earlier gate must not be reused.
+    cacheKey: '',
     event: 'gate_opened',
-    tape: pickTape('gate', nextSeed()),
-    extra: { word: p.word },
+    tape: gateWordTape(word, nextSeed()),
+    extra: { word },
+    accept: word ? (line) => line.toUpperCase().includes(word) : undefined,
+  });
+}
+
+function onJammerNear(p: { strength: number }): void {
+  // Fires repeatedly while the player is in range: warn once per level only.
+  if (!jammerWarn.take()) return;
+  const strength = Number.isFinite(p.strength) ? Math.round(p.strength * 100) / 100 : 0;
+  fire({
+    cacheKey: '',
+    event: 'jammer_near',
+    tape: pickTape('jammer_warn', nextSeed()),
+    extra: { strength },
+  });
+}
+
+function onChannelDenied(p: { reason: string }): void {
+  if (!isJammedDenial(p.reason)) return;
+  if (!channelTip.take()) return;
+  fire({
+    cacheKey: '',
+    event: 'channel_denied_jammed',
+    tape: pickTape('channel_jammed', nextSeed()),
+    extra: { reason: 'jammed', hint: 'move away from the jammer, then press C again' },
+  });
+}
+
+function onLevelComplete(p: { levelId: string; coins: number; score: number; lives: number }): void {
+  // Sign-off: no spare-line cache and no delay. If the limiter refuses, `fire` plays tape.
+  fire({
+    cacheKey: '',
+    event: 'level_complete',
+    tape: pickTape('level_complete', nextSeed()),
+    extra: { coins: p.coins, score: p.score, lives: p.lives },
   });
 }
 
@@ -317,6 +363,9 @@ export function initSignalFm(): void {
   bus.on('level:started', (p) => guarded(() => onLevelStarted(p)));
   bus.on('player:died', (p) => guarded(() => onPlayerDied(p)));
   bus.on('gate:opened', (p) => guarded(() => onGateOpened(p)));
+  bus.on('jammer:near', (p) => guarded(() => onJammerNear(p)));
+  bus.on('channel:denied', (p) => guarded(() => onChannelDenied(p)));
+  bus.on('level:complete', (p) => guarded(() => onLevelComplete(p)));
 }
 
 function guarded(fn: () => void): void {

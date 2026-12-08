@@ -49,10 +49,10 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'lcd' | 'neon' | 'glitch';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'lcd' | 'neon' | 'glitch' | 'vhs';
 
 /** How the parallax backdrop is drawn. `hills` is the starter look. */
-export type BackdropStyle = 'hills' | 'lcd' | 'neon' | 'glitch';
+export type BackdropStyle = 'hills' | 'lcd' | 'neon' | 'glitch' | 'vhs';
 
 /** Colours for generated solid tiles in themed channels. */
 export interface TilePalette {
