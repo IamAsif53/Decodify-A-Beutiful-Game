@@ -41,7 +41,7 @@ Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSO
 
 ### Arcade shell and polish
 
-- Channel-guide Level Select, pixel fonts, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Channel-guide Level Select, clean Orbitron and Share Tech Mono fonts with smooth scaling, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
 - Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
 - Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
 - Game feel: a short hit-stop on stomps, landing dust, `+10` score pops, a camera kick when a gate opens, a SIGNAL RESTORED banner on the flag, and a respawn blink.
@@ -87,8 +87,10 @@ All assets are CC0 or SIL OFL 1.1. Sprites and tiles are drawn in code at runtim
 | `audio/music_lcd` | [Chiptune battle loop](https://opengameart.org/node/98535) | pmiller | CC0 1.0 |
 | `audio/music_glitch` | [Pynchon](https://opengameart.org/content/pynchon) | cinameng | CC0 1.0 |
 | `audio/music_menu` | [Jungleloop](https://opengameart.org/content/jungleloop) | Tozan | CC0 1.0 |
-| `fonts/PressStart2P-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) | Codeman38 | SIL OFL 1.1 |
-| `fonts/VT323-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/VT323) | The VT323 Project Authors | SIL OFL 1.1 |
+| `audio/music_meadow` (1-1) | [Happy Adventure (loop)](https://opengameart.org/content/happy-adventure-loop) | TinyWorlds | CC0 1.0 |
+| `audio/music_dusk` (1-2) | [Forgotten Path](https://opengameart.org/content/forgotten-path) | johndekale | CC0 1.0 |
+| `fonts/Orbitron-VF.ttf` | [Google Fonts](https://fonts.google.com/specimen/Orbitron) | The Orbitron Project Authors | SIL OFL 1.1 |
+| `fonts/ShareTechMono-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/Share+Tech+Mono) | Carrois Type Design | SIL OFL 1.1 |
 
 Music was trimmed to short loops and re-encoded. Full details are in [CREDITS.md](CREDITS.md).
 
@@ -110,7 +112,7 @@ Run `npm run check` before submitting. It verifies the Decodify name, scans `src
 src/
   ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
   core/sfx.ts, core/audioMap.ts sound and music, mute
-  core/fonts.ts                 pixel font loading
+  core/fonts.ts                 UI font loading
   data/djLines.ts               offline "tape" lines
   entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
   entities/enemies/GlitchWalker.ts, StaticJammer.ts

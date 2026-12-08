@@ -17,7 +17,10 @@ const config: Phaser.Types.Core.GameConfig = {
   width: GAME.WIDTH,
   height: GAME.HEIGHT,
   backgroundColor: '#0d1117',
-  pixelArt: true,
+  // Smooth scaling: the 960x540 canvas is stretched to the window, and nearest-
+  // neighbour scaling made text and shapes look jagged at non-integer sizes.
+  pixelArt: false,
+  antialias: true,
   roundPixels: true,
   scale: {
     mode: Phaser.Scale.FIT,

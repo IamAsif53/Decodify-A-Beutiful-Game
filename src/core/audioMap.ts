@@ -23,7 +23,14 @@ export const SFX_KEYS = [
   'jingle_over',
 ] as const;
 
-export const MUSIC_KEYS = ['music_menu', 'music_lcd', 'music_neon', 'music_glitch'] as const;
+export const MUSIC_KEYS = [
+  'music_menu',
+  'music_meadow',
+  'music_dusk',
+  'music_lcd',
+  'music_neon',
+  'music_glitch',
+] as const;
 
 export type SfxKey = (typeof SFX_KEYS)[number];
 export type MusicKey = (typeof MUSIC_KEYS)[number];
@@ -32,12 +39,14 @@ export type MusicKey = (typeof MUSIC_KEYS)[number];
 export const ALL_AUDIO_KEYS: readonly string[] = [...SFX_KEYS, ...MUSIC_KEYS];
 
 const MUSIC_BY_THEME: Record<string, MusicKey> = {
+  meadow: 'music_meadow',
+  dusk: 'music_dusk',
   lcd: 'music_lcd',
   neon: 'music_neon',
   glitch: 'music_glitch',
 };
 
-/** Level music for a theme. Tutorial themes (meadow, cave, dusk) share the menu loop. */
+/** Level music for a theme: every playable level has its own loop; menus use music_menu. */
 export function musicForTheme(theme: string | undefined): MusicKey {
   return (theme && MUSIC_BY_THEME[theme]) || 'music_menu';
 }

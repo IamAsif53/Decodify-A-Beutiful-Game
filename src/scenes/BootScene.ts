@@ -7,7 +7,7 @@ import { createBackground } from '@/core/background';
 import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
 import { initSignalFm } from '@/ai/dj';
-import { initAudio, preloadAudio } from '@/core/sfx';
+import { initAudio, isMuted, preloadAudio } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
@@ -82,6 +82,15 @@ export class PreloadScene extends Phaser.Scene {
 }
 
 export class TitleScene extends Phaser.Scene {
+  private soundText?: Phaser.GameObjects.Text;
+
+  override update(): void {
+    const label = isMuted() ? 'SOUND OFF · press M' : 'SOUND ON · M to mute';
+    if (this.soundText && this.soundText.text !== label) {
+      this.soundText.setText(label).setColor(isMuted() ? '#ff8fa3' : '#c9d6e8');
+    }
+  }
+
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
 
@@ -179,6 +188,14 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     addCrtOverlay(this);
+
+    // Sound state is remembered between visits, so show it here: a saved mute
+    // otherwise looks like broken audio. Browsers also keep sound off until
+    // the first key press or click.
+    this.soundText = this.add
+      .text(GAME.WIDTH - 16, 14, '', { fontFamily: GAME.TERM, fontSize: '20px', color: '#c9d6e8' })
+      .setOrigin(1, 0)
+      .setDepth(1000);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());

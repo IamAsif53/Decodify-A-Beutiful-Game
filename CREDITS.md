@@ -15,6 +15,8 @@ Every shipped audio and font file, with its source and licence. Nothing here is 
 | `music_lcd` (48 s cut) | [Chiptune battle loop](https://opengameart.org/node/98535) | pmiller | CC0 1.0 |
 | `music_glitch` | [Pynchon](https://opengameart.org/content/pynchon) | cinameng | CC0 1.0 |
 | `music_menu` (48 s cut) | [Jungleloop](https://opengameart.org/content/jungleloop) | Tozan | CC0 1.0 |
+| `music_meadow` (level 1-1) | [Happy Adventure (loop)](https://opengameart.org/content/happy-adventure-loop) | TinyWorlds | CC0 1.0 |
+| `music_dusk` (level 1-2) | [Forgotten Path](https://opengameart.org/content/forgotten-path) | johndekale | CC0 1.0 |
 
 Music files were trimmed, faded at the loop point, and re-encoded to Ogg Vorbis.
 
@@ -22,8 +24,8 @@ Music files were trimmed, faded at the loop point, and re-encoded to Ogg Vorbis.
 
 | File | Source | Author | Licence |
 | :--- | :--- | :--- | :--- |
-| `PressStart2P-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) | Codeman38 | SIL OFL 1.1 (`OFL-PressStart2P.txt`) |
-| `VT323-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/VT323) | The VT323 Project Authors | SIL OFL 1.1 (`OFL-VT323.txt`) |
+| `Orbitron-VF.ttf` | [Google Fonts](https://fonts.google.com/specimen/Orbitron) | The Orbitron Project Authors | SIL OFL 1.1 (`OFL-Orbitron.txt`) |
+| `ShareTechMono-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/Share+Tech+Mono) | Carrois Type Design | SIL OFL 1.1 (`OFL-ShareTechMono.txt`) |
 
 ## Code and art
 
