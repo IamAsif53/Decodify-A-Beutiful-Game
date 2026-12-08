@@ -16,6 +16,7 @@ export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
   private countdownEvent?: Phaser.Time.TimerEvent;
   private exitEvent?: Phaser.Time.TimerEvent;
+  private musicEvent?: Phaser.Time.TimerEvent;
   private leaving = false;
   private countdownValue = 9;
   private headingText?: Phaser.GameObjects.Text;
@@ -50,7 +51,7 @@ export class ResultScene extends Phaser.Scene {
 
     if (complete) {
       this.createComplete(data, level?.name ?? data.levelId, next?.id, next?.name, best);
-      this.time.delayedCall(1800, () => playMusic('music_menu'));
+      this.musicEvent = this.time.delayedCall(1800, () => playMusic('music_menu'));
     } else {
       this.createGameOver(data);
     }
@@ -330,6 +331,8 @@ export class ResultScene extends Phaser.Scene {
     this.clearCountdownOnly();
     this.exitEvent?.remove(false);
     this.exitEvent = undefined;
+    this.musicEvent?.remove(false);
+    this.musicEvent = undefined;
     this.resetTextRefs();
   }
 
