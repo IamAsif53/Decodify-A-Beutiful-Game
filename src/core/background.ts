@@ -116,13 +116,13 @@ function createLcdBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): 
     }
   }
 
-  // Signal bars, top right.
+  // Signal bars, top right, below the HUD bar.
   const bars = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.clouds);
   bars.fillStyle(theme.accent, 1);
   const bx = GAME.WIDTH - 60;
   for (let i = 0; i < 4; i++) {
     const h = 4 + i * 4;
-    bars.fillRect(bx + i * 7, 24 + 16 - h, 4, h);
+    bars.fillRect(bx + i * 7, 70 + 16 - h, 4, h);
   }
 }
 
