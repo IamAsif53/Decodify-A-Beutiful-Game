@@ -31,11 +31,15 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.labelText = scene.add
       .text(0, 0, label, {
-        fontFamily: GAME.FONT,
-        fontSize: '18px',
+        fontFamily: GAME.PIXEL,
+        fontSize: '12px',
         color: '#f4f8ff',
       })
       .setOrigin(0.5);
+    // Pixel font is wide: shrink long labels so they stay inside the button.
+    for (let size = 12; size > 8 && this.labelText.width > width - 20; size -= 1) {
+      this.labelText.setFontSize(size);
+    }
 
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);

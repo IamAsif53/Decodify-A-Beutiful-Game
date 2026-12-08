@@ -23,27 +23,29 @@ export class PauseScene extends Phaser.Scene {
 
     this.add
       .text(GAME.WIDTH / 2, 132, 'PAUSED', {
-        fontFamily: GAME.FONT,
-        fontSize: '52px',
-        fontStyle: 'bold',
+        fontFamily: GAME.PIXEL,
+        fontSize: '34px',
         color: '#ffffff',
         stroke: '#0b1220',
-        strokeThickness: 8,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    // Buttons sit above the dimming overlay (they were drawn under it).
     new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
-    });
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+    }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() }).setDepth(
+      DEPTH.overlay,
+    );
 
     this.add
       .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
+        fontFamily: GAME.TERM,
+        fontSize: '20px',
         color: '#c9d6e8',
       })
       .setOrigin(0.5)

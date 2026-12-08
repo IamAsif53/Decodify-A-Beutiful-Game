@@ -90,29 +90,27 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
+    createBackground(this, resolveTheme('neon'), GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
 
     this.add
       .text(centerX, 150, 'DECODIFY', {
-        fontFamily: GAME.FONT,
-        fontSize: '72px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
+        fontFamily: GAME.PIXEL,
+        fontSize: '54px',
+        color: '#f4f1ff',
+        stroke: '#ff3d8b',
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setShadow(0, 6, '#00000055', 12);
 
     const subtitle = this.add
       .text(centerX, 214, 'SIGNAL LOST', {
-        fontFamily: GAME.FONT,
-        fontSize: '26px',
-        color: '#19E3D0',
-        letterSpacing: 8,
+        fontFamily: GAME.PIXEL,
+        fontSize: '18px',
+        color: '#19e3d0',
+        letterSpacing: 6,
       })
       .setOrigin(0.5)
       .setShadow(0, 4, '#00000066', 10)
@@ -137,11 +135,16 @@ export class TitleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
+    // Dark band behind the prompt and controls so they read over the skyline.
+    this.add.rectangle(centerX, 448, GAME.WIDTH, 184, 0x0b0718, 0.78);
+
     const pressEnter = this.add
       .text(centerX, 392, 'PRESS ENTER  ·  INSERT COIN', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
+        fontFamily: GAME.PIXEL,
+        fontSize: '14px',
         color: '#ffd166',
+        stroke: '#1a0b2e',
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
@@ -160,17 +163,17 @@ export class TitleScene extends Phaser.Scene {
         444,
         'A/D ←→ move    SPACE jump    C flip channel    M mute    F Signal FM    ESC pause',
         {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
+          fontFamily: GAME.TERM,
+          fontSize: '20px',
+          color: '#c9d6e8',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
       .text(centerX, GAME.HEIGHT - 28, 'Broadcast build · R R resets progress', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontFamily: GAME.TERM,
+        fontSize: '18px',
         color: '#c9d6e8',
       })
       .setOrigin(0.5);

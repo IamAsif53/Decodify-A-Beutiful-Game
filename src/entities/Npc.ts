@@ -80,8 +80,8 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     const bubble = this.scene.add
       .text(this.x, this.y - 24, line, {
-        fontFamily: GAME.FONT,
-        fontSize: '12px',
+        fontFamily: GAME.TERM,
+        fontSize: '20px',
         color: '#0d1117',
         backgroundColor: '#f4f8ff',
         padding: { x: 8, y: 6 },

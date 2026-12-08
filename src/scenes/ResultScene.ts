@@ -5,6 +5,7 @@ import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
+import { addCrtOverlay } from '@/ui/crt';
 import { formatTime } from '@/utils/time';
 import type { RunResult } from '@/types';
 
@@ -34,10 +35,14 @@ export class ResultScene extends Phaser.Scene {
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
 
+    const tint: Record<string, number> = { lcd: 0x0f380f, neon: 0x1b1033, glitch: 0x12061f };
+    const bgColor = tint[level?.theme ?? ''] ?? 0x101826;
+    this.cameras.main.setBackgroundColor(bgColor);
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, bgColor, 1)
       .setOrigin(0)
       .setDepth(DEPTH.background);
+    addCrtOverlay(this);
 
     this.events.once('shutdown', () => this.clearTimers());
 
@@ -57,20 +62,19 @@ export class ResultScene extends Phaser.Scene {
   ): void {
     this.add
       .text(GAME.WIDTH / 2, 98, 'LEVEL COMPLETE', {
-        fontFamily: GAME.FONT,
-        fontSize: '54px',
-        fontStyle: 'bold',
-        color: '#b7f0c8',
+        fontFamily: GAME.PIXEL,
+        fontSize: '32px',
+        color: '#19e3d0',
         stroke: '#0b1220',
-        strokeThickness: 8,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.add
       .text(GAME.WIDTH / 2, 152, levelName, {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
+        fontFamily: GAME.TERM,
+        fontSize: '26px',
         color: '#eaf3ff',
       })
       .setOrigin(0.5)
@@ -83,20 +87,20 @@ export class ResultScene extends Phaser.Scene {
     ];
 
     this.add
-      .text(GAME.WIDTH / 2, 196, lines.join('\n'), {
-        fontFamily: GAME.MONO,
-        fontSize: '17px',
+      .text(GAME.WIDTH / 2, 184, lines.join('\n'), {
+        fontFamily: GAME.TERM,
+        fontSize: '22px',
         color: '#dbe7ff',
         align: 'center',
-        lineSpacing: 8,
+        lineSpacing: 2,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 290, `Time   ${formatTime(gameState.levelTimeMs)}`, {
-        fontFamily: GAME.MONO,
-        fontSize: '17px',
+      .text(GAME.WIDTH / 2, 282, `Time   ${formatTime(gameState.levelTimeMs)}`, {
+        fontFamily: GAME.TERM,
+        fontSize: '24px',
         color: '#dbe7ff',
       })
       .setOrigin(0.5)
@@ -104,9 +108,9 @@ export class ResultScene extends Phaser.Scene {
 
     if (best?.timeMs !== undefined) {
       this.add
-        .text(GAME.WIDTH / 2, 314, `Best   ${formatTime(best.timeMs)}`, {
-          fontFamily: GAME.MONO,
-          fontSize: '17px',
+        .text(GAME.WIDTH / 2, 308, `Best   ${formatTime(best.timeMs)}`, {
+          fontFamily: GAME.TERM,
+          fontSize: '24px',
           color: '#dbe7ff',
         })
         .setOrigin(0.5)
@@ -116,10 +120,9 @@ export class ResultScene extends Phaser.Scene {
     if (best?.timeMs !== undefined && best.timeMs === gameState.levelTimeMs) {
       const newBest = this.add
         .text(GAME.WIDTH / 2, 340, 'NEW BEST!', {
-          fontFamily: GAME.FONT,
-          fontSize: '20px',
-          fontStyle: 'bold',
-          color: '#FFC857',
+          fontFamily: GAME.PIXEL,
+          fontSize: '14px',
+          color: '#ffd166',
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
@@ -140,8 +143,8 @@ export class ResultScene extends Phaser.Scene {
           366,
           `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
           {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
+            fontFamily: GAME.TERM,
+            fontSize: '22px',
             color: '#9fb4cc',
           },
         )
@@ -160,7 +163,7 @@ export class ResultScene extends Phaser.Scene {
         primary: true,
         onClick: () => this.toSelect(),
       });
-      new Button(this, GAME.WIDTH / 2, 466, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 466, 'Retry this level', { onClick: () => this.retry() });
     }
 
     this.add
@@ -170,7 +173,7 @@ export class ResultScene extends Phaser.Scene {
         nextId
           ? 'ENTER  next      R  retry      ESC  level select'
           : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
+        { fontFamily: GAME.TERM, fontSize: '20px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -191,41 +194,39 @@ export class ResultScene extends Phaser.Scene {
 
     this.headingText = this.add
       .text(GAME.WIDTH / 2, 110, 'CONTINUE?', {
-        fontFamily: GAME.FONT,
-        fontSize: '54px',
-        fontStyle: 'bold',
-        color: '#ffb4b4',
+        fontFamily: GAME.PIXEL,
+        fontSize: '32px',
+        color: '#ff6b8b',
         stroke: '#0b1220',
-        strokeThickness: 8,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.countdownText = this.add
       .text(GAME.WIDTH / 2, 240, String(this.countdownValue), {
-        fontFamily: GAME.FONT,
-        fontSize: '120px',
-        fontStyle: 'bold',
+        fontFamily: GAME.PIXEL,
+        fontSize: '64px',
         color: '#ffffff',
         stroke: '#0b1220',
-        strokeThickness: 10,
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.creditsText = this.add
       .text(GAME.WIDTH / 2, 360, `CREDITS  ${gameState.credits}`, {
-        fontFamily: GAME.MONO,
-        fontSize: '22px',
-        color: '#FFC857',
+        fontFamily: GAME.TERM,
+        fontSize: '24px',
+        color: '#ffd166',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.hintText = this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 24, 'ENTER continue    ESC give up', {
-        fontFamily: GAME.MONO,
-        fontSize: '14px',
+        fontFamily: GAME.TERM,
+        fontSize: '20px',
         color: '#c9d6e8',
       })
       .setOrigin(0.5)
@@ -288,16 +289,15 @@ export class ResultScene extends Phaser.Scene {
     this.leaving = true;
 
     if (this.headingText) {
-      this.headingText.setText('GAME OVER').setColor('#ffb4b4');
+      this.headingText.setText('GAME OVER').setColor('#ff6b8b');
     } else {
       this.headingText = this.add
         .text(GAME.WIDTH / 2, 110, 'GAME OVER', {
-          fontFamily: GAME.FONT,
-          fontSize: '54px',
-          fontStyle: 'bold',
-          color: '#ffb4b4',
+          fontFamily: GAME.PIXEL,
+          fontSize: '32px',
+          color: '#ff6b8b',
           stroke: '#0b1220',
-          strokeThickness: 8,
+          strokeThickness: 4,
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
