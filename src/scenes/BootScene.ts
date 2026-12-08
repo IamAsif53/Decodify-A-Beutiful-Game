@@ -6,6 +6,7 @@ import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
+import { initSignalFm } from '@/ai/dj';
 import { initAudio, preloadAudio } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
@@ -74,6 +75,7 @@ export class PreloadScene extends Phaser.Scene {
     // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
     initAudio(this.game);
+    initSignalFm();
     void loadPixelFonts().then(() => this.scene.start(SCENES.TITLE));
   }
 }

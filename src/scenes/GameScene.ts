@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { setPlayerTile } from '@/ai/dj';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -56,6 +57,7 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  private lastTileReport = 0;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -140,6 +142,10 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    if (time - this.lastTileReport > 250) {
+      this.lastTileReport = time;
+      setPlayerTile(this.player.x / GAME.TILE_SIZE, this.player.y / GAME.TILE_SIZE);
+    }
     this.carryRiders();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer('fall');

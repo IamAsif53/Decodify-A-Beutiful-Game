@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import { TAPE, type TapeKind } from '../../src/data/djLines';
+import {
+  RateLimiter,
+  deathKind,
+  hintTape,
+  introKind,
+  nearestMissingHint,
+  pickTape,
+  validateDjReply,
+} from '../../src/ai/djCore';
+
+const KINDS = Object.keys(TAPE) as TapeKind[];
+
+describe('validateDjReply', () => {
+  it('accepts {lines}', () => {
+    expect(validateDjReply({ lines: ['  Hello there!  ', 'Second one'] })).toEqual(['Hello there!', 'Second one']);
+  });
+  it('accepts a bare array and {line}', () => {
+    expect(validateDjReply(['One', 'Two'])).toEqual(['One', 'Two']);
+    expect(validateDjReply({ line: 'Just one' })).toEqual(['Just one']);
+  });
+  it('strips surrounding quotes and folds curly quotes', () => {
+    expect(validateDjReply({ lines: ['"Quoted line"', '“Curly”', 'It’s fine'] })).toEqual([
+      'Quoted line',
+      'Curly',
+      "It's fine",
+    ]);
+  });
+  it('drops lines that are too long, links, tags or odd characters', () => {
+    const long = 'x'.repeat(71);
+    const bad = [long, '', '   ', 'see http://x.io', 'go to www.x.io', 'mail @me', '#hash', '<b>hi</b>', 'tab\there', 'party \u{1F389}'];
+    expect(validateDjReply({ lines: [...bad, 'Keep me'] })).toEqual(['Keep me']);
+    expect(validateDjReply({ lines: bad })).toBeNull();
+  });
+  it('keeps at most 3 lines', () => {
+    expect(validateDjReply({ lines: ['a1', 'b2', 'c3', 'd4', 'e5'] })).toEqual(['a1', 'b2', 'c3']);
+  });
+  it('rejects garbage', () => {
+    for (const raw of [null, undefined, 42, 'text', {}, { lines: 'no' }, { lines: [1, 2] }, []]) {
+      expect(validateDjReply(raw)).toBeNull();
+    }
+  });
+});
+
+describe('tape', () => {
+  it('has enough lines of the right length for every kind', () => {
+    expect(KINDS).toHaveLength(10);
+    for (const kind of KINDS) {
+      expect(TAPE[kind].length).toBeGreaterThanOrEqual(4);
+      for (const line of TAPE[kind]) {
+        expect(line.length).toBeGreaterThan(0);
+        expect(line.length, line).toBeLessThanOrEqual(60);
+        expect(line).not.toMatch(/[^\x20-\x7E]/);
+      }
+    }
+  });
+  it('picks deterministically and never returns empty', () => {
+    for (const kind of KINDS) {
+      for (const seed of [0, 1, 7, 99, -3, 2.7, NaN]) {
+        const line = pickTape(kind, seed);
+        expect(line.length).toBeGreaterThan(0);
+        expect(pickTape(kind, seed)).toBe(line);
+      }
+    }
+  });
+  it('maps themes and deaths to kinds', () => {
+    expect(introKind('lcd')).toBe('intro_lcd');
+    expect(introKind('neon')).toBe('intro_neon');
+    expect(introKind('glitch')).toBe('intro_glitch');
+    expect(introKind('meadow')).toBe('intro_default');
+    expect(introKind(undefined)).toBe('intro_default');
+    expect(deathKind('spike', 1)).toBe('death_spike');
+    expect(deathKind('enemy', 2)).toBe('death_enemy');
+    expect(deathKind('fall', 1)).toBe('death_fall');
+    expect(deathKind('spike', 3)).toBe('death_many');
+    expect(deathKind('fall', 9)).toBe('death_many');
+  });
+});
+
+describe('RateLimiter', () => {
+  const make = () => {
+    const clock = { t: 0 };
+    const limiter = new RateLimiter(() => clock.t, { minGapMs: 1000, maxPerLevel: 3, backoffMs: 5000 });
+    return { clock, limiter };
+  };
+
+  it('allows the first request, then enforces one in flight and a gap', () => {
+    const { clock, limiter } = make();
+    expect(limiter.canRequest()).toBe(true);
+    limiter.markRequest();
+    clock.t = 5000;
+    expect(limiter.canRequest()).toBe(false); // still in flight
+    limiter.markSuccess();
+    expect(limiter.canRequest()).toBe(true);
+    limiter.markRequest();
+    limiter.markSuccess();
+    clock.t = 5500;
+    expect(limiter.canRequest()).toBe(false); // gap
+    clock.t = 6000;
+    expect(limiter.canRequest()).toBe(true);
+  });
+
+  it('caps requests per level and resets', () => {
+    const { clock, limiter } = make();
+    for (let i = 0; i < 3; i++) {
+      expect(limiter.canRequest()).toBe(true);
+      limiter.markRequest();
+      limiter.markSuccess();
+      clock.t += 1000;
+    }
+    expect(limiter.canRequest()).toBe(false);
+    limiter.resetLevel();
+    expect(limiter.canRequest()).toBe(true);
+  });
+
+  it('backs off after a failure', () => {
+    const { clock, limiter } = make();
+    limiter.markRequest();
+    clock.t = 100;
+    limiter.markFailure();
+    clock.t = 2000;
+    expect(limiter.canRequest()).toBe(false);
+    clock.t = 5100;
+    expect(limiter.canRequest()).toBe(true);
+  });
+
+  it('uses the documented defaults', () => {
+    const clock = { t: 0 };
+    const limiter = new RateLimiter(() => clock.t);
+    limiter.markRequest();
+    limiter.markSuccess();
+    clock.t = 5999;
+    expect(limiter.canRequest()).toBe(false);
+    clock.t = 6000;
+    expect(limiter.canRequest()).toBe(true);
+    limiter.markRequest();
+    limiter.markFailure();
+    clock.t = 6000 + 29_999;
+    expect(limiter.canRequest()).toBe(false);
+    clock.t = 6000 + 30_000;
+    expect(limiter.canRequest()).toBe(true);
+  });
+});
+
+describe('nearestMissingHint', () => {
+  const level = {
+    glyphs: [
+      { x: 12, y: 14, letter: 'P' },
+      { x: 24, y: 8, letter: 'I' },
+      { x: 50, y: 11, letter: 'N' },
+      { x: 70, y: 14, letter: 'G' },
+      { x: 90, y: 14, letter: 'Z' },
+      { x: 5, y: 14, letter: 'Q' },
+    ],
+    gates: [
+      { x: 100, word: 'ZZ' },
+      { x: 76, word: 'PING' },
+    ],
+  };
+
+  it('targets the first unspellable gate (lowest x) and the nearest missing glyph', () => {
+    const h = nearestMissingHint(level, ['P', 'I'], { x: 40, y: 14 });
+    expect(h).toEqual({ letter: 'N', dir: 'ahead and up', dist: 10 });
+  });
+
+  it('describes direction words', () => {
+    const behind = nearestMissingHint(level, ['I', 'N', 'G'], { x: 40, y: 14 });
+    expect(behind?.letter).toBe('P');
+    expect(behind?.dir).toBe('behind you');
+    const high = nearestMissingHint(level, ['P', 'I', 'G'], { x: 38, y: 17 });
+    expect(high?.dir).toBe('ahead and up high');
+    const back = nearestMissingHint(level, ['P', 'N', 'G'], { x: 40, y: 15 });
+    expect(back?.letter).toBe('I');
+    expect(back?.dir).toBe('behind you and up high');
+    const below = nearestMissingHint(level, ['P', 'I', 'N'], { x: 70, y: 8 });
+    expect(below?.dir).toBe('below you');
+  });
+
+  it('moves on to the next gate when the first is spellable', () => {
+    const h = nearestMissingHint(level, ['P', 'I', 'N', 'G'], { x: 80, y: 14 });
+    expect(h?.letter).toBe('Z');
+  });
+
+  it('returns null when nothing is missing', () => {
+    expect(nearestMissingHint(level, ['P', 'I', 'N', 'G', 'Z', 'Z'], { x: 0, y: 0 })).toBeNull();
+    expect(nearestMissingHint({ glyphs: [], gates: [] }, [], { x: 0, y: 0 })).toBeNull();
+  });
+
+  it('returns null when a missing letter has no glyph in the level', () => {
+    expect(nearestMissingHint({ glyphs: [], gates: [{ x: 5, word: 'AB' }] }, [], { x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe('hintTape', () => {
+  it('keeps the letter, the direction and fits 60 characters', () => {
+    const h = { letter: 'N', dir: 'behind you and up high', dist: 123 };
+    const line = hintTape(h);
+    expect(line).toContain('N');
+    expect(line).toContain('behind you and up high');
+    expect(line.length).toBeLessThanOrEqual(60);
+    expect(hintTape({ letter: 'N', dir: 'ahead and up high', dist: 12 })).toBe('The N is ahead and up high, about 12 tiles.');
+  });
+});
