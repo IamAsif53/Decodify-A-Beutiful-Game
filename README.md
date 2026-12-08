@@ -1,23 +1,50 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Signal Lost
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify: Signal Lost** is a retro-TV platformer built on the Decodify starter (Phaser 3 + TypeScript) for the Decode December Online Preliminary Hackathon.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+The broadcast tower went dark and every channel is scrambled. You are the Courier. Tune through dead channels, collect floating letters to **spell each channel's cipher word**, **flip between the pink and teal lanes** to cross the gaps, and bring the signal back. A pirate radio host, **DJ Nibble on Signal FM**, reacts to your run live through an AI model, and falls back to pre-recorded "tape" lines when you are offline.
 
-## Prerequisites and quickstart
+## Quickstart
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Install **Node 22.12+ LTS**, then:
 
 ```bash
 npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+Open the printed URL, press Enter twice, and play. On Windows PowerShell, use `npm.cmd` if `npm` is blocked. On Level Select, press **`U`** to unlock every level.
 
-## Keep the name
+## What we added
 
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+### Levels (3 new channels plus a re-dressed tutorial)
+
+| Channel | Level | Theme | Word | What it teaches |
+| :--- | :--- | :--- | :--- | :--- |
+| CH 00 Test Pattern | 1-1 Warm Up, 1-2 Color Bars | starter maps, new names, hints and story NPC | | Basic movement (tutorial) |
+| CH 01 Green Glass | **2-1 Ping** | Monochrome green handset screen: stepped pixel hills, dot-matrix glass | PING | Letters and cipher gates; first Glitch Walker |
+| CH 02 Neon Dusk Strip | **2-2 Night Drive** | 80s synthwave dusk: striped sun, skyline, palms | TUNE | Lane flip (`C`), mid-air flips, the Static Jammer |
+| CH 03 Chromatic Lag | **2-3 Lag Spike** | Glitchcore: RGB-split mountains, data blocks, jittering scanlines | CODE, then DECODE | Everything together, two gates |
+
+Each channel has its own backdrop, tiles, HUD accent colour and music. Level JSON lives in `src/levels/world2/`.
+
+### Custom mechanics
+
+- **Cipher Gates.** Floating letters (`glyph`) spell the word on a gate (`gate.cipher`). The HUD shows the next word with collected letters lit; the gate slides open when the word can be spelled. Letters are not used up, so `CODE` and `DECODE` share letters. The level validator rejects a gate whose word cannot be spelled from the level's letters. Code: `src/systems/cipher.ts`, `src/entities/Glyph.ts`, `src/entities/CipherGate.ts`.
+- **Channel Flip.** Press **`C`** to swap which lane is solid: pink (A) or teal (B) blocks (`block.band`). The other lane becomes a ghost you pass through. A flip is refused with **BLOCKED** if a block would appear inside you, so you can never be crushed or stuck. Code: `src/systems/channel.ts`, `src/entities/BandBlock.ts`.
+- **Relay antennas (checkpoints).** Touch an antenna (`checkpoint`) and it lights up: SIGNAL SAVED. After a death, or after an arcade CONTINUE, you respawn there with the letters, lane and level time you had when you touched it. Night Drive has one, Lag Spike has two. Code: `src/entities/Checkpoint.ts`, `src/systems/session.ts`.
+
+### New enemies
+
+- **Glitch Walker** (`enemy.glitch`): flickers cyan and pink as a warning, then blinks two tiles forward, but only onto solid floor. Code: `src/entities/enemies/GlitchWalker.ts`, `src/systems/blink.ts`.
+- **Static Jammer** (`enemy.jammer`): a hovering TV-static drone. Within 4 tiles it **jams your `C` flip** (the HUD shows `C JAMMED`). Stomp it, or flip from outside its ring. Code: `src/entities/enemies/StaticJammer.ts`.
+
+### Arcade shell and polish
+
+- Channel-guide Level Select, pixel fonts, a per-channel HUD (cipher word, lane indicator, Signal FM ticker).
+- Title screen with CRT scanlines and INSERT COIN, a speedrun timer with best times, and an arcade **CONTINUE? 9…0** countdown with credits.
+- Sound effects for every action, a music loop per channel, and `M` to mute (remembered).
+- Game feel: a short hit-stop on stomps, landing dust, `+10` score pops, a camera kick when a gate opens, a SIGNAL RESTORED banner on the flag, and a respawn blink.
 
 ## Controls
 
@@ -25,102 +52,74 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | :--- | :--- |
 | Move | `A` / `D` or Left / Right |
 | Jump | `Space`, `W`, `Z`, or Up |
+| **Flip lane (pink and teal)** | **`C`** |
+| **Mute sound** | **`M`** (saved) |
+| **Signal FM AI on or off** | **`F`** (saved) |
 | Pause | `Esc` or `P` |
 | Restart level | `R` |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+## AI: Signal FM (optional bonus) and offline behaviour
 
-## Hackathon rules and judging
+DJ Nibble comments on your run in a ticker at the bottom of the screen: when a channel starts, when you die (by cause), and when a gate opens. On your **second death in a level** (your last life), he gives a **Cipher Whisper** hint pointing to the nearest missing letter, for example *"The N is ahead and up high, about 12 tiles."* The direction is computed by the game; the AI may only rephrase it.
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+- **Live:** requests go to an OpenAI-compatible `/v1/chat/completions` endpoint through the Vite dev proxy (`/llm`). The model returns JSON (`{"lines": [...]}`); every line is validated (at most 70 characters, no links, no mentions, ASCII only) before it is shown with a **LIVE** badge.
+- **Never blocks the game:** requests run in the background with an 8 s timeout, at most one in flight, at least 6 s apart, at most 12 per level, and a 30 s back-off after a failure. Replies for an old level are dropped.
+- **Offline fallback:** if the AI is off (`F`), unreachable, slow, or returns anything invalid, the same moment shows a pre-written line from `src/data/djLines.ts` with a **TAPE** badge. The game starts, plays and finishes the same with the network unplugged.
+- **Keys:** never in `src/` or any `VITE_` variable. For OpenAI, put `OPENAI_API_KEY=...` in `.env.local` (git-ignored); the dev proxy adds the `Authorization` header on the server side, so the key never reaches the browser bundle. Set `VITE_AI_MODEL` to your model name. A FreeLLMAPI gateway also works through `FREELLMAPI_URL` (see `.env.example`).
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+Code: `src/ai/dj.ts` (wiring), `src/ai/djCore.ts` (validation, rate limiter, hint maths; unit tested), `src/ai/client.ts`.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+## Asset credits
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+All assets are CC0 or SIL OFL 1.1. Sprites and tiles are drawn in code at runtime.
 
-## What is in the box
+| File (`public/`) | Source | Author | Licence |
+| :--- | :--- | :--- | :--- |
+| `audio/sfx_jump`, `sfx_coin`, `sfx_glyph`, `sfx_hurt`, `sfx_gate`, `sfx_spring`, `sfx_checkpoint` | [Digital Audio](https://kenney.nl/assets/digital-audio) | Kenney | CC0 1.0 |
+| `audio/sfx_flip`, `sfx_denied`, `sfx_blink`, `sfx_click`, `sfx_confirm`, `sfx_back` | [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney | CC0 1.0 |
+| `audio/sfx_stomp` | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | CC0 1.0 |
+| `audio/jingle_clear`, `jingle_over` | [Music Jingles](https://kenney.nl/assets/music-jingles) | Kenney | CC0 1.0 |
+| `audio/sfx_static` | [Glitch music](https://opengameart.org/content/glitch-music) | celestialghost8 | CC0 1.0 |
+| `audio/music_neon` | [Space City](https://opengameart.org/node/169155) | MintoDog | CC0 1.0 |
+| `audio/music_lcd` | [Chiptune battle loop](https://opengameart.org/node/98535) | pmiller | CC0 1.0 |
+| `audio/music_glitch` | [Pynchon](https://opengameart.org/content/pynchon) | cinameng | CC0 1.0 |
+| `audio/music_menu` | [Jungleloop](https://opengameart.org/content/jungleloop) | Tozan | CC0 1.0 |
+| `fonts/PressStart2P-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/Press+Start+2P) | Codeman38 | SIL OFL 1.1 |
+| `fonts/VT323-Regular.ttf` | [Google Fonts](https://fonts.google.com/specimen/VT323) | The VT323 Project Authors | SIL OFL 1.1 |
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
-
-## Project map
-
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
-```
-
-## Common tasks
-
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+Music was trimmed to short loops and re-encoded. Full details are in [CREDITS.md](CREDITS.md).
 
 ## Scripts and submission check
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+Run `npm run check` before submitting. It verifies the Decodify name, scans `src/` for hardcoded keys, and runs `validate`, `typecheck`, `test` and `build`.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
+| `npm run dev` | Dev server with hot reload (and the AI proxy) |
+| `npm run check` | Identity check, secret scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+| `npm test` | Vitest unit tests (cipher, channel, blink and jam maths, DJ validation and limits, audio map, levels) |
+| `npm run validate` | Validate every level JSON, including gate spelling and lane-block rules |
 
-## Deploying (optional)
+## Project map (new files)
 
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
+```text
+src/
+  ai/dj.ts, ai/djCore.ts        Signal FM: triggers, validation, rate limits, hints
+  core/sfx.ts, core/audioMap.ts sound and music, mute
+  core/fonts.ts                 pixel font loading
+  data/djLines.ts               offline "tape" lines
+  entities/Glyph.ts, CipherGate.ts, BandBlock.ts, Checkpoint.ts
+  entities/enemies/GlitchWalker.ts, StaticJammer.ts
+  systems/cipher.ts, channel.ts, session.ts, blink.ts
+  ui/crt.ts, utils/time.ts      CRT overlay, speedrun time format
+  levels/world2/2-1.json, 2-2.json, 2-3.json
+public/audio, public/fonts      CC0 sound and music, OFL fonts
+```
 
-## Note for organizers and judges
+## Note for judges
 
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+On Level Select, press **`U`** to unlock every level. To see the offline fallback, press **`F`** to turn Signal FM AI off (lines switch to TAPE), or run without `.env.local`.
