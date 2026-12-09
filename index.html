@@ -7,6 +7,10 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0d1117" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="color-scheme" content="dark" />
     <meta
       name="description"
       content="Decodify: Signal Lost — tune through dead channels, decode the glyphs, bring the signal back."
@@ -17,13 +21,18 @@
     />
     <title>Decodify · Signal Lost</title>
     <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
       html,
       body {
         margin: 0;
         padding: 0;
         width: 100%;
         height: 100%;
-        height: 100dvh;
         overflow: hidden;
         background: #0d1117;
         overscroll-behavior: none;
@@ -38,22 +47,37 @@
           sans-serif;
       }
 
+      html {
+        height: 100%;
+        height: 100dvh;
+        height: -webkit-fill-available;
+      }
+
       body {
         position: fixed;
         inset: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        min-height: 100dvh;
+        min-height: -webkit-fill-available;
       }
 
       #game {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
         touch-action: none;
+        background: #0d1117;
       }
 
       #game canvas {
         display: block;
+        margin: 0 auto;
         image-rendering: auto;
         touch-action: none;
       }

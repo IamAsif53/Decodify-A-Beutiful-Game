@@ -2,7 +2,13 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { input } from '@/systems/InputManager';
-import { computeTouchPads, readSafeInsets, SHELL_EVENT, type Pad } from '@/ui/touchLayout';
+import {
+  computeTouchPads,
+  readSafeInsets,
+  SHELL_EVENT,
+  touchHitExtra,
+  type Pad,
+} from '@/ui/touchLayout';
 
 type Action = 'left' | 'right' | 'jump' | 'flip';
 
@@ -57,7 +63,7 @@ export class TouchControls {
     };
     for (const button of this.buttons) {
       const pad = byAction[button.action];
-      const hitR = pad.r + 8 * (scale > 0 ? scale : 1);
+      const hitR = pad.r + touchHitExtra();
       button.hit.setPosition(pad.x, pad.y).setRadius(hitR);
       button.visual.setPosition(pad.x, pad.y).setRadius(pad.r);
       button.label.setPosition(pad.x, pad.y);

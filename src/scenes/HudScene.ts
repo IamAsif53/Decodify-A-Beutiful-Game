@@ -275,10 +275,11 @@ export class HudScene extends Phaser.Scene {
 
     const scale = this.scale.displayScale.x > 0 ? this.scale.displayScale.x : 1;
     const safe = readSafeInsets();
-    const r = 22 * scale;
-    const gap = 8 * scale;
-    const cy = Math.max(28, r + 4);
-    const pauseX = GAME.WIDTH - safe.right * scale - r - 6 * scale;
+    const r = 26;
+    const gap = 10;
+    const cy = 30;
+    const rightInset = Math.min(40, (safe.right || 0) * Math.min(scale, 1.6));
+    const pauseX = GAME.WIDTH - rightInset - r - 8;
     const muteX = pauseX - r * 2 - gap;
     this.pauseHit.setPosition(pauseX, cy).setRadius(r).setVisible(true).setInteractive();
     this.muteHit.setPosition(muteX, cy).setRadius(r).setVisible(true).setInteractive();

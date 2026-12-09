@@ -1,14 +1,14 @@
 /**
  * Phone layout math shared by the touch pad, HUD, and menus.
  *
- * The world stays 960×540. Buttons are sized in CSS pixels, then converted
- * with Phaser's displayScale (game pixels per CSS pixel) so a thumb target
- * stays about the same physical size on a small phone and a large one.
+ * Pads are sized in the fixed 960×540 game world. When the canvas fills the
+ * phone, thumb targets stay proportional to the stage instead of exploding
+ * when the browser temporarily reports a tiny canvas.
  */
 
 export const SHELL_EVENT = 'decodify-shell';
 
-const SHORT_EDGE_MAX = 900;
+const SHORT_EDGE_MAX = 1100;
 
 export interface SafeInsets {
   left: number;
@@ -32,27 +32,39 @@ export interface TouchPads {
   clearance: number;
 }
 
+/** Fixed game-pixel sizes — independent of a broken CSS scale reading. */
 const METRICS = {
-  margin: 16,
-  /** Extra lift so the pad sits above the courier standing on the floor. */
-  raise: 72,
-  move: 68,
-  jump: 84,
-  flip: 56,
-  gap: 18,
+  margin: 18,
+  raise: 58,
+  moveR: 48,
+  jumpR: 58,
+  flipR: 40,
+  gap: 22,
+  hitExtra: 10,
 };
+
+function isNativeShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
 
 export function isTouchLayout(): boolean {
   if (typeof window === 'undefined') return false;
+  if (isNativeShell()) return true;
   const shortEdge = Math.min(window.innerWidth, window.innerHeight);
   const coarse = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
   const touchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0;
-  return (coarse || touchPoints > 0) && shortEdge < SHORT_EDGE_MAX;
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return ((coarse || touchPoints > 0) && shortEdge < SHORT_EDGE_MAX) || Boolean(standalone && shortEdge < SHORT_EDGE_MAX);
 }
 
 export function isPortraitPhone(): boolean {
   if (typeof window === 'undefined') return false;
-  return isTouchLayout() && window.innerHeight > window.innerWidth;
+  if (!isTouchLayout() && !isNativeShell()) return false;
+  return window.innerHeight > window.innerWidth;
 }
 
 export function readSafeInsets(): SafeInsets {
@@ -60,6 +72,7 @@ export function readSafeInsets(): SafeInsets {
   const probe = document.getElementById('safe-probe');
   if (!probe) return { left: 0, right: 0, top: 0, bottom: 0 };
   const style = getComputedStyle(probe);
+  // Convert CSS inset px into game px using current display scale when known.
   return {
     left: parseFloat(style.paddingLeft) || 0,
     right: parseFloat(style.paddingRight) || 0,
@@ -68,43 +81,48 @@ export function readSafeInsets(): SafeInsets {
   };
 }
 
+function toGame(cssPx: number, displayScale: number): number {
+  const scale = displayScale > 0 ? displayScale : 1;
+  // Cap so a temporarily tiny canvas cannot inflate insets into the stage.
+  return Math.min(48, cssPx * Math.min(scale, 1.6));
+}
+
 export function computeTouchPads(
   gameWidth: number,
   gameHeight: number,
   displayScale: number,
   safe: SafeInsets,
 ): TouchPads {
-  const scale = displayScale > 0 ? displayScale : 1;
-  const g = (css: number) => css * scale;
-  const moveR = g(METRICS.move / 2);
-  const jumpR = g(METRICS.jump / 2);
-  const flipR = g(METRICS.flip / 2);
-  const gap = g(METRICS.gap);
-  const margin = g(METRICS.margin);
-  const base = gameHeight - g(safe.bottom) - margin - g(METRICS.raise);
+  const moveR = METRICS.moveR;
+  const jumpR = METRICS.jumpR;
+  const flipR = METRICS.flipR;
+  const gap = METRICS.gap;
+  const margin = METRICS.margin;
+  const leftInset = toGame(safe.left, displayScale);
+  const rightInset = toGame(safe.right, displayScale);
+  const bottomInset = toGame(safe.bottom, displayScale);
+  const base = gameHeight - bottomInset - margin - METRICS.raise;
 
-  const left: Pad = { x: g(safe.left) + margin + moveR, y: base - moveR, r: moveR };
+  const left: Pad = { x: leftInset + margin + moveR, y: base - moveR, r: moveR };
   const right: Pad = { x: left.x + moveR * 2 + gap, y: left.y, r: moveR };
-  const jump: Pad = { x: gameWidth - g(safe.right) - margin - jumpR, y: base - jumpR, r: jumpR };
+  const jump: Pad = { x: gameWidth - rightInset - margin - jumpR, y: base - jumpR, r: jumpR };
   const flip: Pad = { x: jump.x - jumpR - gap - flipR, y: base - flipR, r: flipR };
 
   const top = Math.min(left.y - left.r, right.y - right.r, jump.y - jump.r, flip.y - flip.r);
-  return { left, right, jump, flip, clearance: gameHeight - top + g(10) };
+  return { left, right, jump, flip, clearance: gameHeight - top + 12 };
 }
 
-export function thumbButtonSize(displayScale: number): { width: number; height: number } {
-  const scale = displayScale > 0 ? displayScale : 1;
-  return {
-    width: Math.round(Math.min(420, Math.max(240, 220 * scale))),
-    height: Math.round(Math.min(96, Math.max(48, 48 * scale))),
-  };
+export function touchHitExtra(): number {
+  return METRICS.hitExtra;
 }
 
-/** Centers of two side-by-side menu buttons. */
+export function thumbButtonSize(_displayScale?: number): { width: number; height: number } {
+  return { width: 280, height: 56 };
+}
+
 /** Game-pixel gap between a thumb button and the screen edge. */
-export function thumbMargin(displayScale: number): number {
-  const scale = displayScale > 0 ? displayScale : 1;
-  return Math.round(28 * scale);
+export function thumbMargin(_displayScale?: number): number {
+  return 28;
 }
 
 export function menuPair(

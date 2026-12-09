@@ -12,6 +12,7 @@ import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
+import { initNativeShell } from '@/native';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -27,6 +28,8 @@ const config: Phaser.Types.Core.GameConfig = {
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
+    expandParent: false,
+    fullscreenTarget: 'game',
   },
   input: {
     activePointers: 4,
@@ -55,8 +58,20 @@ const game = new Phaser.Game(config);
 
 let pausedForRotate = false;
 let rotateLocked = false;
+let refreshTimer = 0;
+
+function refreshScale(): void {
+  game.scale.refresh();
+  window.dispatchEvent(new Event(SHELL_EVENT));
+}
+
+function scheduleRefresh(): void {
+  window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(refreshScale, 60);
+}
 
 function syncShell(): void {
+  scheduleRefresh();
   const lock = isPortraitPhone();
   document.getElementById('rotate-overlay')?.classList.toggle('show', lock);
   document.getElementById('rotate-overlay')?.setAttribute('aria-hidden', lock ? 'false' : 'true');
@@ -80,9 +95,22 @@ function syncShell(): void {
 }
 
 window.addEventListener('resize', syncShell);
-window.addEventListener('orientationchange', syncShell);
+window.addEventListener('orientationchange', () => {
+  // Android Chrome often reports the old size for a beat after rotate.
+  syncShell();
+  window.setTimeout(syncShell, 120);
+  window.setTimeout(syncShell, 320);
+});
 window.visualViewport?.addEventListener('resize', syncShell);
-game.events.once(Phaser.Core.Events.READY, syncShell);
+window.visualViewport?.addEventListener('scroll', scheduleRefresh);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncShell();
+});
+game.events.once(Phaser.Core.Events.READY, () => {
+  syncShell();
+  window.setTimeout(refreshScale, 0);
+  window.setTimeout(refreshScale, 200);
+});
 syncShell();
 
 declare global {
@@ -93,5 +121,7 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+
+void initNativeShell();
 
 export default game;

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Decodify</string>
+    <string name="title_activity_main">Decodify</string>
+    <string name="package_name">com.asif.decodify</string>
+    <string name="custom_url_scheme">com.asif.decodify</string>
+</resources>
