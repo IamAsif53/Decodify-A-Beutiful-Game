@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { CHANNELS, resolveTheme } from '@/config/theme';
 import { bus } from '@/core/EventBus';
-import { isMuted } from '@/core/sfx';
+import { isMuted, toggleMute } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { channel } from '@/systems/channel';
@@ -10,6 +10,7 @@ import { canSpell, normalizeWord, slotStates } from '@/systems/cipher';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { TouchControls } from '@/ui/TouchControls';
+import { computeTouchPads, isTouchLayout, readSafeInsets } from '@/ui/touchLayout';
 import { formatTime } from '@/utils/time';
 import type { Band, ThemeName } from '@/types';
 
@@ -33,11 +34,15 @@ export class HudScene extends Phaser.Scene {
   private lastTenths = -1;
   private livesText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
+  private pauseMark!: Phaser.GameObjects.Text;
+  private pauseHit!: Phaser.GameObjects.Arc;
+  private muteHit!: Phaser.GameObjects.Arc;
   private toast!: Phaser.GameObjects.Text;
   private wordLabel?: Phaser.GameObjects.Text;
   private wordSlots: Phaser.GameObjects.Text[] = [];
   private bandText?: Phaser.GameObjects.Text;
   private radio!: Phaser.GameObjects.Container;
+  private radioBg!: Phaser.GameObjects.Rectangle;
   private radioText!: Phaser.GameObjects.Text;
   private radioBadge!: Phaser.GameObjects.Text;
   private radioHide?: Phaser.Time.TimerEvent;
@@ -123,17 +128,32 @@ export class HudScene extends Phaser.Scene {
     this.muteText = this.add
       .text(GAME.WIDTH - 150, 28, '', { fontFamily: GAME.TERM, fontSize: '18px', color: '#9a8fb8' })
       .setOrigin(1, 0.5)
-      .setDepth(DEPTH.hud);
+      .setDepth(DEPTH.hud + 1);
     this.livesText = this.add
       .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
-    this.add
+    this.pauseHit = this.add
+      .circle(GAME.WIDTH - 24, 28, 22, 0xffffff, 0.14)
+      .setStrokeStyle(2, 0xffffff, 0.55)
+      .setDepth(DEPTH.hud)
+      .setScrollFactor(0);
+    this.pauseHit.on('pointerdown', () => this.pauseGame());
+    this.muteHit = this.add
+      .circle(GAME.WIDTH - 80, 28, 22, 0xffffff, 0.12)
+      .setStrokeStyle(2, 0xffffff, 0.4)
+      .setDepth(DEPTH.hud)
+      .setScrollFactor(0);
+    this.muteHit.on('pointerdown', () => {
+      toggleMute();
+      this.lastMuted = isMuted();
+      this.refreshMute();
+    });
+    this.pauseMark = this.add
       .text(GAME.WIDTH - 24, 27, '❚❚', { fontFamily: GAME.MONO, fontSize: '16px', color: '#ffffff' })
       .setOrigin(0.5)
-      .setDepth(DEPTH.hud)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.pauseGame());
+      .setDepth(DEPTH.hud + 1)
+      .setScrollFactor(0);
 
     /* ------------------------------------------------------------ row 2 */
     if (this.words.length > 0) {
@@ -158,8 +178,8 @@ export class HudScene extends Phaser.Scene {
     }
 
     /* ----------------------------------------------------- radio ticker */
-    const radioBg = this.add.rectangle(0, 0, GAME.WIDTH - 32, 34, 0x0b0716, 0.82).setOrigin(0, 0.5);
-    radioBg.setStrokeStyle(1, 0xffc857, 0.5);
+    this.radioBg = this.add.rectangle(0, 0, GAME.WIDTH - 32, 34, 0x0b0716, 0.82).setOrigin(0, 0.5);
+    this.radioBg.setStrokeStyle(1, 0xffc857, 0.5);
     const radioTag = this.add
       .text(10, 0, 'SIGNAL FM', { fontFamily: GAME.PIXEL, fontSize: '9px', color: '#ffc857' })
       .setOrigin(0, 0.5);
@@ -170,7 +190,7 @@ export class HudScene extends Phaser.Scene {
       .text(152, 0, '', { fontFamily: GAME.TERM, fontSize: '20px', color: '#f4ecff' })
       .setOrigin(0, 0.5);
     this.radio = this.add
-      .container(16, GAME.HEIGHT - 26, [radioBg, radioTag, this.radioBadge, this.radioText])
+      .container(16, GAME.HEIGHT - 26, [this.radioBg, radioTag, this.radioBadge, this.radioText])
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
@@ -210,16 +230,92 @@ export class HudScene extends Phaser.Scene {
       this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
     }
 
-    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
-      this.touch = new TouchControls(this);
-    }
+    const onResize = () => this.layoutForDevice();
+    this.scale.on('resize', onResize);
+    this.layoutForDevice();
 
     this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.touch?.destroy();
       this.touch = undefined;
     });
+  }
+
+  /** Thumb pad, pause/mute targets, and the lower ticker follow the phone shell. */
+  private layoutForDevice(): void {
+    const touch = isTouchLayout();
+    if (touch && !this.touch) this.touch = new TouchControls(this);
+    if (!touch && this.touch) {
+      this.touch.destroy();
+      this.touch = undefined;
+    }
+    this.touch?.layout();
+    this.layoutChrome(touch);
+    const bottom = this.bottomHud();
+    this.radio.setPosition(bottom.radioX, bottom.radioY);
+    this.radioBg.setSize(bottom.radioW, 34);
+    this.toast.setY(bottom.toastY);
+    this.toast.setWordWrapWidth(bottom.toastWrap);
+  }
+
+  private layoutChrome(touch: boolean): void {
+    if (!touch) {
+      this.pauseHit.setVisible(false).disableInteractive();
+      this.muteHit.setVisible(false).disableInteractive();
+      this.muteText.setOrigin(1, 0.5).setPosition(GAME.WIDTH - 150, 28).setFontSize(18);
+      this.livesText.setPosition(GAME.WIDTH - 62, 27);
+      this.pauseMark.setPosition(GAME.WIDTH - 24, 27).setFontSize(16).setInteractive({ useHandCursor: true });
+      this.pauseMark.off('pointerdown').on('pointerdown', () => this.pauseGame());
+      this.bandText?.setPosition(GAME.WIDTH - 16, 74);
+      this.refreshMute();
+      return;
+    }
+
+    const scale = this.scale.displayScale.x > 0 ? this.scale.displayScale.x : 1;
+    const safe = readSafeInsets();
+    const r = 22 * scale;
+    const gap = 8 * scale;
+    const cy = Math.max(28, r + 4);
+    const pauseX = GAME.WIDTH - safe.right * scale - r - 6 * scale;
+    const muteX = pauseX - r * 2 - gap;
+    this.pauseHit.setPosition(pauseX, cy).setRadius(r).setVisible(true).setInteractive();
+    this.muteHit.setPosition(muteX, cy).setRadius(r).setVisible(true).setInteractive();
+    this.pauseMark.setPosition(pauseX, cy).setFontSize(Math.round(r * 0.7)).disableInteractive();
+    this.muteText
+      .setOrigin(0.5)
+      .setPosition(muteX, cy)
+      .setFontSize(Math.round(r * 0.42));
+    this.livesText.setPosition(muteX - r - gap, cy);
+    this.bandText?.setPosition(muteX - r * 2 - gap * 2 - 36, 78);
+    this.refreshMute();
+  }
+
+  private bottomHud(): { radioX: number; radioY: number; radioW: number; toastY: number; toastWrap: number } {
+    if (!isTouchLayout()) {
+      return {
+        radioX: 16,
+        radioY: GAME.HEIGHT - 26,
+        radioW: GAME.WIDTH - 32,
+        toastY: GAME.HEIGHT - 52,
+        toastWrap: 720,
+      };
+    }
+    const scale = this.scale.displayScale.x > 0 ? this.scale.displayScale.x : 1;
+    const pads = computeTouchPads(GAME.WIDTH, GAME.HEIGHT, scale, readSafeInsets());
+    const radioH = 34;
+    const radioY = GAME.HEIGHT - pads.clearance - radioH / 2 - 8;
+    const radioX = pads.right.x + pads.right.r + 16;
+    const radioRight = pads.flip.x - pads.flip.r - 16;
+    const radioW = Math.max(180, radioRight - radioX);
+    return {
+      radioX,
+      radioY,
+      radioW,
+      toastY: radioY - radioH / 2 - 12,
+      toastWrap: Math.min(640, Math.max(280, radioW)),
+    };
   }
 
   override update(): void {
@@ -246,7 +342,11 @@ export class HudScene extends Phaser.Scene {
   }
 
   private refreshMute(): void {
-    this.muteText.setText(this.lastMuted ? 'MUTED [M]' : '');
+    if (isTouchLayout()) {
+      this.muteText.setText(this.lastMuted ? 'MUTE' : 'SND').setColor(this.lastMuted ? '#ff8fa3' : '#ffffff');
+      return;
+    }
+    this.muteText.setText(this.lastMuted ? 'MUTED [M]' : '').setColor('#9a8fb8');
   }
 
   /* ------------------------------------------------------- cipher word */
@@ -322,8 +422,9 @@ export class HudScene extends Phaser.Scene {
     } else {
       this.radioBadge.setText('TAPE').setBackgroundColor('#9a8fb8').setColor('#0b0716');
     }
-    this.radio.setAlpha(0).setY(GAME.HEIGHT - 14);
-    this.tweens.add({ targets: this.radio, alpha: 1, y: GAME.HEIGHT - 26, duration: 200 });
+    const restY = this.bottomHud().radioY;
+    this.radio.setAlpha(0).setY(restY + 12);
+    this.tweens.add({ targets: this.radio, alpha: 1, y: restY, duration: 200 });
     this.radioHide = this.time.delayedCall(5200, () => {
       this.tweens.add({ targets: this.radio, alpha: 0, duration: 350 });
     });
@@ -333,7 +434,7 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
-    this.toast.setText(text).setAlpha(0);
+    this.toast.setY(this.bottomHud().toastY).setText(text).setAlpha(0);
 
     this.tweens.add({
       targets: this.toast,

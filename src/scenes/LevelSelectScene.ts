@@ -11,6 +11,7 @@ import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
 import { session } from '@/systems/session';
 import { addCrtOverlay } from '@/ui/crt';
+import { isTouchLayout } from '@/ui/touchLayout';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -125,7 +126,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 22,
-        '← → ↑ ↓ select    ENTER play    1-9 quick play    U unlock all    ESC back',
+        isTouchLayout()
+          ? 'Tap a channel to play'
+          : '← → ↑ ↓ select    ENTER play    1-9 quick play    U unlock all    ESC back',
         {
           fontFamily: GAME.TERM,
           fontSize: '15px',

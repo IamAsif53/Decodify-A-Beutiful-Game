@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { isTouchLayout, thumbButtonSize } from '@/ui/touchLayout';
 import { input } from '@/systems/InputManager';
 import { session } from '@/systems/session';
 
@@ -33,24 +34,34 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    // Buttons sit above the dimming overlay (they were drawn under it).
-    new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
+    const touch = isTouchLayout();
+    const size = touch ? thumbButtonSize(this.scale.displayScale.y) : { width: 280, height: 46 };
+    const step = size.height + 16;
+    const y0 = touch ? 214 : 232;
+    new Button(this, GAME.WIDTH / 2, y0, 'Resume', {
+      ...size,
       primary: true,
       onClick: () => this.resume(),
     }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() }).setDepth(
-      DEPTH.overlay,
-    );
+    new Button(this, GAME.WIDTH / 2, y0 + step, 'Restart level', {
+      ...size,
+      onClick: () => this.restart(),
+    }).setDepth(DEPTH.overlay);
+    new Button(this, GAME.WIDTH / 2, y0 + step * 2, 'Quit to level select', {
+      ...size,
+      onClick: () => this.quit(),
+    }).setDepth(DEPTH.overlay);
 
-    this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
-        fontFamily: GAME.TERM,
-        fontSize: '20px',
-        color: '#c9d6e8',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+    if (!touch) {
+      this.add
+        .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+          fontFamily: GAME.TERM,
+          fontSize: '20px',
+          color: '#c9d6e8',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-P', () => this.resume());

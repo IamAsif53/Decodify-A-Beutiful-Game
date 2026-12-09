@@ -17,6 +17,8 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private touch = { left: false, right: false, jump: false };
+  /** Portrait lock. Drops held keys and ignores new presses until cleared. */
+  private blocked = false;
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -46,20 +48,35 @@ class InputManager {
     this.touch.left = this.touch.right = this.touch.jump = false;
   };
 
+  /** Pause gameplay input (portrait phone). Repeat calls with the same value do nothing. */
+  setBlocked(blocked: boolean): void {
+    if (this.blocked === blocked) return;
+    this.blocked = blocked;
+    if (blocked) {
+      this.held.clear();
+      this.touch.left = this.touch.right = this.touch.jump = false;
+      this.jumpQueued = false;
+    }
+  }
+
   get left(): boolean {
+    if (this.blocked) return false;
     return this.touch.left || LEFT_KEYS.some((k) => this.held.has(k));
   }
 
   get right(): boolean {
+    if (this.blocked) return false;
     return this.touch.right || RIGHT_KEYS.some((k) => this.held.has(k));
   }
 
   get down(): boolean {
+    if (this.blocked) return false;
     return DOWN_KEYS.some((k) => this.held.has(k));
   }
 
   /** True while a jump button is held — used for variable jump height. */
   get jumpHeld(): boolean {
+    if (this.blocked) return false;
     return this.touch.jump || JUMP_KEYS.some((k) => this.held.has(k));
   }
 
@@ -68,6 +85,10 @@ class InputManager {
    * frame; the result feeds the jump buffer.
    */
   consumeJump(): boolean {
+    if (this.blocked) {
+      this.jumpQueued = false;
+      return false;
+    }
     if (!this.jumpQueued) return false;
     this.jumpQueued = false;
     return true;
@@ -75,6 +96,7 @@ class InputManager {
 
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+    if (this.blocked) return;
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }

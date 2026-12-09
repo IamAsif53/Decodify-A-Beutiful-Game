@@ -8,6 +8,7 @@ import { save } from '@/systems/SaveManager';
 import { session } from '@/systems/session';
 import { Button } from '@/ui/Button';
 import { addCrtOverlay } from '@/ui/crt';
+import { isTouchLayout, menuPair, thumbButtonSize, thumbMargin } from '@/ui/touchLayout';
 import { formatTime } from '@/utils/time';
 import type { RunResult } from '@/types';
 
@@ -23,6 +24,7 @@ export class ResultScene extends Phaser.Scene {
   private countdownText?: Phaser.GameObjects.Text;
   private creditsText?: Phaser.GameObjects.Text;
   private hintText?: Phaser.GameObjects.Text;
+  private choiceButtons: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super(SCENES.RESULT);
@@ -32,6 +34,7 @@ export class ResultScene extends Phaser.Scene {
     this.result = data;
     this.leaving = false;
     this.countdownValue = 9;
+    this.choiceButtons = [];
     this.resetTextRefs();
     const complete = data.outcome === 'complete';
     const level = getLevel(data.levelId);
@@ -157,7 +160,49 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
-    if (nextId && nextName) {
+    const touch = isTouchLayout();
+    if (touch) {
+      const size = thumbButtonSize(this.scale.displayScale.y);
+      const y = GAME.HEIGHT - size.height / 2 - thumbMargin(this.scale.displayScale.y);
+      const pair = menuPair(GAME.WIDTH, size.width);
+      if (nextId) {
+        this.choiceButtons.push(
+          new Button(this, pair.leftX, y, 'Next', {
+            ...size,
+            primary: true,
+            onClick: () => this.startNext(nextId),
+          }).setDepth(DEPTH.overlay),
+          new Button(this, pair.rightX, y, 'Retry', {
+            ...size,
+            onClick: () => this.retry(),
+          }).setDepth(DEPTH.overlay),
+        );
+        const back = this.add
+          .text(GAME.WIDTH / 2, y - size.height / 2 - 28, 'Level select', {
+            fontFamily: GAME.TERM,
+            fontSize: '22px',
+            color: '#eaf3ff',
+          })
+          .setOrigin(0.5)
+          .setPadding(18, 12)
+          .setDepth(DEPTH.overlay)
+          .setInteractive({ useHandCursor: true });
+        back.on('pointerdown', () => this.toSelect());
+        this.choiceButtons.push(back);
+      } else {
+        this.choiceButtons.push(
+          new Button(this, pair.leftX, y, 'Level select', {
+            ...size,
+            primary: true,
+            onClick: () => this.toSelect(),
+          }).setDepth(DEPTH.overlay),
+          new Button(this, pair.rightX, y, 'Retry', {
+            ...size,
+            onClick: () => this.retry(),
+          }).setDepth(DEPTH.overlay),
+        );
+      }
+    } else if (nextId && nextName) {
       new Button(this, GAME.WIDTH / 2, 408, `Next: ${nextName}`, {
         primary: true,
         onClick: () => this.startNext(nextId),
@@ -171,17 +216,19 @@ export class ResultScene extends Phaser.Scene {
       new Button(this, GAME.WIDTH / 2, 466, 'Retry this level', { onClick: () => this.retry() });
     }
 
-    this.add
-      .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 24,
-        nextId
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.TERM, fontSize: '20px', color: '#c9d6e8' },
-      )
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+    if (!touch) {
+      this.add
+        .text(
+          GAME.WIDTH / 2,
+          GAME.HEIGHT - 24,
+          nextId
+            ? 'ENTER  next      R  retry      ESC  level select'
+            : 'ENTER / ESC  level select      R  retry',
+          { fontFamily: GAME.TERM, fontSize: '20px', color: '#c9d6e8' },
+        )
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     this.input.keyboard?.on('keydown-ENTER', () => {
       if (nextId) this.startNext(nextId);
@@ -228,14 +275,32 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.hintText = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 24, 'ENTER continue    ESC give up', {
-        fontFamily: GAME.TERM,
-        fontSize: '20px',
-        color: '#c9d6e8',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+    const touch = isTouchLayout();
+    const size = touch ? thumbButtonSize(this.scale.displayScale.y) : { width: 220, height: 48 };
+    const y = touch ? GAME.HEIGHT - size.height / 2 - thumbMargin(this.scale.displayScale.y) : 448;
+    const pair = menuPair(GAME.WIDTH, size.width);
+    this.choiceButtons.push(
+      new Button(this, pair.leftX, y, 'Continue', {
+        ...size,
+        primary: true,
+        onClick: () => this.tryContinue(data.levelId),
+      }).setDepth(DEPTH.overlay),
+      new Button(this, pair.rightX, y, 'Give up', {
+        ...size,
+        onClick: () => this.giveUp(),
+      }).setDepth(DEPTH.overlay),
+    );
+
+    if (!touch) {
+      this.hintText = this.add
+        .text(GAME.WIDTH / 2, GAME.HEIGHT - 24, 'ENTER continue    ESC give up', {
+          fontFamily: GAME.TERM,
+          fontSize: '20px',
+          color: '#c9d6e8',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     this.countdownEvent = this.time.addEvent({
       delay: 1000,
@@ -311,6 +376,14 @@ export class ResultScene extends Phaser.Scene {
     this.countdownText?.setVisible(false);
     this.creditsText?.setVisible(false);
     this.hintText?.setVisible(false);
+    for (const button of this.choiceButtons) {
+      const view = button as Phaser.GameObjects.GameObject & {
+        setVisible(visible: boolean): void;
+        disableInteractive(): void;
+      };
+      view.setVisible(false);
+      view.disableInteractive();
+    }
 
     this.exitEvent = this.time.delayedCall(1200, () => this.toSelect());
   }

@@ -7,10 +7,11 @@ import { createBackground } from '@/core/background';
 import { loadPixelFonts } from '@/core/fonts';
 import { createGameTextures } from '@/core/textures';
 import { initSignalFm } from '@/ai/dj';
-import { initAudio, isMuted, preloadAudio } from '@/core/sfx';
+import { initAudio, isMuted, preloadAudio, toggleMute } from '@/core/sfx';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { addCrtOverlay } from '@/ui/crt';
+import { isTouchLayout } from '@/ui/touchLayout';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -83,9 +84,17 @@ export class PreloadScene extends Phaser.Scene {
 
 export class TitleScene extends Phaser.Scene {
   private soundText?: Phaser.GameObjects.Text;
+  private soundZone?: Phaser.GameObjects.Zone;
+  private started = false;
 
   override update(): void {
-    const label = isMuted() ? 'SOUND OFF · press M' : 'SOUND ON · M to mute';
+    const label = isTouchLayout()
+      ? isMuted()
+        ? 'SOUND OFF'
+        : 'SOUND ON'
+      : isMuted()
+        ? 'SOUND OFF · press M'
+        : 'SOUND ON · M to mute';
     if (this.soundText && this.soundText.text !== label) {
       this.soundText.setText(label).setColor(isMuted() ? '#ff8fa3' : '#c9d6e8');
     }
@@ -152,8 +161,9 @@ export class TitleScene extends Phaser.Scene {
     // Dark band behind the prompt and controls so they read over the skyline.
     this.add.rectangle(centerX, 448, GAME.WIDTH, 184, 0x0b0718, 0.78);
 
+    const touch = isTouchLayout();
     const pressEnter = this.add
-      .text(centerX, 392, 'PRESS ENTER  ·  INSERT COIN', {
+      .text(centerX, 392, touch ? 'TAP TO START' : 'PRESS ENTER  ·  INSERT COIN', {
         fontFamily: GAME.PIXEL,
         fontSize: '14px',
         color: '#ffd166',
@@ -164,28 +174,30 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 3, '#00000066', 6);
     this.tweens.add({
       targets: pressEnter,
-      alpha: 0.2,
+      alpha: 0.55,
       duration: 500,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(
-        centerX,
-        444,
-        'A/D ←→ move    SPACE jump    C flip channel    M mute    F Signal FM    ESC pause',
-        {
-          fontFamily: GAME.TERM,
-          fontSize: '20px',
-          color: '#c9d6e8',
-        },
-      )
-      .setOrigin(0.5);
+    if (!touch) {
+      this.add
+        .text(
+          centerX,
+          444,
+          'A/D ←→ move    SPACE jump    C flip channel    M mute    F Signal FM    ESC pause',
+          {
+            fontFamily: GAME.TERM,
+            fontSize: '20px',
+            color: '#c9d6e8',
+          },
+        )
+        .setOrigin(0.5);
+    }
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Broadcast build · R R resets progress', {
+      .text(centerX, GAME.HEIGHT - 28, touch ? 'Broadcast build' : 'Broadcast build · R R resets progress', {
         fontFamily: GAME.TERM,
         fontSize: '18px',
         color: '#c9d6e8',
@@ -202,14 +214,33 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(1000);
 
+    if (touch) {
+      this.soundZone = this.add
+        .zone(GAME.WIDTH - 8, 8, 200, 44)
+        .setOrigin(1, 0)
+        .setDepth(1001)
+        .setInteractive();
+    }
+
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
+    this.input.on(
+      'pointerdown',
+      (_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        if (this.soundZone && over.includes(this.soundZone)) {
+          toggleMute();
+          return;
+        }
+        this.play();
+      },
+    );
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
     this.cameras.main.fadeIn(220, 0, 0, 0);
   }
 
   private play(): void {
+    if (this.started) return;
+    this.started = true;
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 
