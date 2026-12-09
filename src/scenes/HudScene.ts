@@ -138,17 +138,11 @@ export class HudScene extends Phaser.Scene {
       .setStrokeStyle(2, 0xffffff, 0.55)
       .setDepth(DEPTH.hud)
       .setScrollFactor(0);
-    this.pauseHit.on('pointerdown', () => this.pauseGame());
     this.muteHit = this.add
       .circle(GAME.WIDTH - 80, 28, 22, 0xffffff, 0.12)
       .setStrokeStyle(2, 0xffffff, 0.4)
       .setDepth(DEPTH.hud)
       .setScrollFactor(0);
-    this.muteHit.on('pointerdown', () => {
-      toggleMute();
-      this.lastMuted = isMuted();
-      this.refreshMute();
-    });
     this.pauseMark = this.add
       .text(GAME.WIDTH - 24, 27, '❚❚', { fontFamily: GAME.MONO, fontSize: '16px', color: '#ffffff' })
       .setOrigin(0.5)
@@ -260,6 +254,19 @@ export class HudScene extends Phaser.Scene {
     this.toast.setWordWrapWidth(bottom.toastWrap);
   }
 
+  private bindChromeHit(
+    target: Phaser.GameObjects.Arc,
+    x: number,
+    y: number,
+    r: number,
+    onTap: () => void,
+  ): void {
+    target.setPosition(x, y).setRadius(r).setVisible(true);
+    target.removeAllListeners('pointerdown');
+    target.setInteractive(new Phaser.Geom.Circle(0, 0, r), Phaser.Geom.Circle.Contains);
+    target.on('pointerdown', onTap);
+  }
+
   private layoutChrome(touch: boolean): void {
     if (!touch) {
       this.pauseHit.setVisible(false).disableInteractive();
@@ -275,14 +282,18 @@ export class HudScene extends Phaser.Scene {
 
     const scale = this.scale.displayScale.x > 0 ? this.scale.displayScale.x : 1;
     const safe = readSafeInsets();
-    const r = 26;
+    const r = 22;
     const gap = 10;
-    const cy = 30;
-    const rightInset = Math.min(40, (safe.right || 0) * Math.min(scale, 1.6));
+    const cy = 28;
+    const rightInset = Math.min(36, (safe.right || 0) * Math.min(scale, 1.6));
     const pauseX = GAME.WIDTH - rightInset - r - 8;
     const muteX = pauseX - r * 2 - gap;
-    this.pauseHit.setPosition(pauseX, cy).setRadius(r).setVisible(true).setInteractive();
-    this.muteHit.setPosition(muteX, cy).setRadius(r).setVisible(true).setInteractive();
+    this.bindChromeHit(this.pauseHit, pauseX, cy, r, () => this.pauseGame());
+    this.bindChromeHit(this.muteHit, muteX, cy, r, () => {
+      toggleMute();
+      this.lastMuted = isMuted();
+      this.refreshMute();
+    });
     this.pauseMark.setPosition(pauseX, cy).setFontSize(Math.round(r * 0.7)).disableInteractive();
     this.muteText
       .setOrigin(0.5)
@@ -320,6 +331,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   override update(): void {
+    this.touch?.update();
     const tenths = Math.floor(gameState.levelTimeMs / 100);
     if (tenths !== this.lastTenths) {
       this.lastTenths = tenths;

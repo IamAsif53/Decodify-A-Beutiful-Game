@@ -1,9 +1,8 @@
 /**
  * Phone layout math shared by the touch pad, HUD, and menus.
  *
- * Pads are sized in the fixed 960×540 game world. When the canvas fills the
- * phone, thumb targets stay proportional to the stage instead of exploding
- * when the browser temporarily reports a tiny canvas.
+ * Pads live in the fixed 960×540 game world. Keep them compact so they stay
+ * in the corners and leave the stage readable.
  */
 
 export const SHELL_EVENT = 'decodify-shell';
@@ -32,15 +31,15 @@ export interface TouchPads {
   clearance: number;
 }
 
-/** Fixed game-pixel sizes — independent of a broken CSS scale reading. */
+/** Compact corner pads in game pixels. */
 const METRICS = {
-  margin: 18,
-  raise: 58,
-  moveR: 48,
-  jumpR: 58,
-  flipR: 40,
-  gap: 22,
-  hitExtra: 10,
+  margin: 14,
+  raise: 18,
+  moveR: 28,
+  jumpR: 34,
+  flipR: 24,
+  gap: 14,
+  hitExtra: 8,
 };
 
 function isNativeShell(): boolean {
@@ -72,7 +71,6 @@ export function readSafeInsets(): SafeInsets {
   const probe = document.getElementById('safe-probe');
   if (!probe) return { left: 0, right: 0, top: 0, bottom: 0 };
   const style = getComputedStyle(probe);
-  // Convert CSS inset px into game px using current display scale when known.
   return {
     left: parseFloat(style.paddingLeft) || 0,
     right: parseFloat(style.paddingRight) || 0,
@@ -83,8 +81,7 @@ export function readSafeInsets(): SafeInsets {
 
 function toGame(cssPx: number, displayScale: number): number {
   const scale = displayScale > 0 ? displayScale : 1;
-  // Cap so a temporarily tiny canvas cannot inflate insets into the stage.
-  return Math.min(48, cssPx * Math.min(scale, 1.6));
+  return Math.min(36, cssPx * Math.min(scale, 1.6));
 }
 
 export function computeTouchPads(
@@ -109,7 +106,7 @@ export function computeTouchPads(
   const flip: Pad = { x: jump.x - jumpR - gap - flipR, y: base - flipR, r: flipR };
 
   const top = Math.min(left.y - left.r, right.y - right.r, jump.y - jump.r, flip.y - flip.r);
-  return { left, right, jump, flip, clearance: gameHeight - top + 12 };
+  return { left, right, jump, flip, clearance: gameHeight - top + 10 };
 }
 
 export function touchHitExtra(): number {
@@ -117,12 +114,11 @@ export function touchHitExtra(): number {
 }
 
 export function thumbButtonSize(_displayScale?: number): { width: number; height: number } {
-  return { width: 280, height: 56 };
+  return { width: 260, height: 52 };
 }
 
-/** Game-pixel gap between a thumb button and the screen edge. */
 export function thumbMargin(_displayScale?: number): number {
-  return 28;
+  return 24;
 }
 
 export function menuPair(

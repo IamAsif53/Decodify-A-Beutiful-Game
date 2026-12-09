@@ -3,16 +3,16 @@ import { input } from '@/systems/InputManager';
 import { computeTouchPads, menuPair } from '@/ui/touchLayout';
 
 describe('computeTouchPads', () => {
-  it('keeps move on the left, jump on the right, and a gap between them', () => {
+  it('keeps compact corner pads with a gap between move and actions', () => {
     const pads = computeTouchPads(960, 540, 1.4, { left: 0, right: 0, top: 0, bottom: 0 });
-    expect(pads.left.r).toBe(48);
-    expect(pads.jump.r).toBe(58);
+    expect(pads.left.r).toBe(28);
+    expect(pads.jump.r).toBe(34);
     expect(pads.left.x).toBeLessThan(pads.right.x);
     expect(pads.flip.x).toBeLessThan(pads.jump.x);
-    expect(pads.jump.x).toBeGreaterThan(700);
+    expect(pads.jump.x).toBeGreaterThan(800);
     expect(pads.right.x + pads.right.r).toBeLessThan(pads.flip.x - pads.flip.r);
-    expect(pads.clearance).toBeGreaterThan(pads.jump.r);
-    expect(pads.jump.y - pads.jump.r).toBeGreaterThan(200);
+    expect(pads.left.y + pads.left.r).toBeLessThan(540);
+    expect(pads.jump.y - pads.jump.r).toBeGreaterThan(400);
   });
 
   it('does not inflate buttons when displayScale is huge', () => {
